@@ -4,7 +4,7 @@
   {"slug": "bisotisme", "nama": "Bisotisme", "blog": "Bisotisme", "url": "https://www.bisotisme.com/", "feed": "https://www.bisotisme.com/feeds/posts/default"},
   {"slug": "nunikutami", "nama": "Nunik Utami", "blog": "Nunik Utami", "url": "https://nunikutami.com/", "feed": "https://nunikutami.com/feed"},
   {"slug": "tuteh", "nama": "Tuteh", "blog": "BlogPacker", "url": "https://www.tuteh.com/", "feed": "http://tuteh-pharmantara.blogspot.com/feeds/posts/default"},
-  {"slug": "michael", "nama": "Michael", "blog": "Review Michael.asia", "url": "https://michael.asia/review/", "feed": "https://michael.asia/review/feed.xml"},
+  {"slug": "michael", "nama": "Michael", "blog": "Review Michael.asia", "url": "https://michael.asia/review/", "feed": "https://michael.asia/review/feed.xml", "avatar": "/assets/anggota/michael.jpg"},
   {"slug": "journeysofjoys", "nama": "Ayu Kinasih Anggarini", "blog": "Journeys of Joys", "url": "https://journeysofjoys.com/", "feed": "https://journeysofjoys.com/feed/"},
   {"slug": "suarane", "nama": "Rane", "blog": "Walk With Me", "url": "https://suarane.id/", "feed": "https://suarane.bearblog.dev/feed/?type=rss"},
   {"slug": "rane", "nama": "Rane", "blog": "ᵔᴥᵔ Rane", "url": "https://rane.bearblog.dev/", "feed": "https://rane.bearblog.dev/feed/"},

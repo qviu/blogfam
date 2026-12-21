@@ -254,7 +254,8 @@ const members = membersRaw.filter((m) => m && m.feed).map((m) => {
     blog: String(m.blog || '').trim() || nama,
     url: safeUrl(m.url) || safeUrl(m.feed),
     feed: safeUrl(m.feed),
-    avatar: safeUrl(m.avatar),
+    // Foto bisa berupa URL lengkap atau berkas di situs ini, mis. "/assets/anggota/nama.jpg"
+    avatar: /^\/[^/]/.test(m.avatar || '') ? `${BASE}${m.avatar}` : safeUrl(m.avatar),
     bio: String(m.bio || '').trim(),
   };
 }).filter((m) => m.feed);
@@ -558,7 +559,7 @@ for (const m of members) {
     <p class="lead"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.blog)}</a>${host ? ` <span class="muted">· ${esc(host)}</span>` : ''}</p>
     ${m.bio ? `<p>${esc(m.bio)}</p>` : ''}
     <p class="profile-links"><a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Kunjungi blog</a> <a class="btn btn-ghost" href="${esc(m.feed)}" target="_blank" rel="noopener">Feed</a></p>
-    ${st && !st.ok ? `<p class="notice">Feed blog ini sedang tidak bisa diambil (${esc(st.error)}).${m.posts.length ? ' Menampilkan data terakhir yang tersimpan.' : ''}</p>` : ''}
+    ${st && !st.ok ? `<p class="notice">Feed blog ini sedang tidak bisa diambil: ${esc(st.error)}.${m.posts.length ? ' Menampilkan data terakhir yang tersimpan.' : ''}</p>` : ''}
   </div>
 </div></section>
 <div class="wrap">
