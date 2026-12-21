@@ -90,9 +90,11 @@ const parser = new XMLParser({
 
 async function fetchText(url, attempt = 1) {
   try {
-    return await fetchOnce(url);
+    return await fetchOnce(url, attempt > 1);
   } catch (err) {
-    if (attempt < 2 && !/^HTTP 4/.test(err.message)) {
+    // Coba sekali lagi, kecuali feed memang tidak ada (404/410).
+    // Percobaan kedua memakai header sederhana: beberapa firewall server menolak header Accept yang rinci (HTTP 415/406/403).
+    if (attempt < 2 && !/^HTTP (404|410)/.test(err.message)) {
       await new Promise((r) => setTimeout(r, 3000));
       return fetchText(url, attempt + 1);
     }
@@ -100,9 +102,11 @@ async function fetchText(url, attempt = 1) {
   }
 }
 
-async function fetchOnce(url) {
+async function fetchOnce(url, simple = false) {
   const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5' },
+    headers: simple
+      ? { 'User-Agent': `Mozilla/5.0 (compatible; ${UA})`, Accept: '*/*' }
+      : { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5' },
     redirect: 'follow',
     signal: AbortSignal.timeout(FETCH_TIMEOUT),
   });
