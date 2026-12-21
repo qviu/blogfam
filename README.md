@@ -35,7 +35,7 @@ Hanya `nama` dan `feed` yang wajib. `avatar` boleh berupa URL foto, atau berkas 
 
 Alamat feed yang umum:
 
-- Blogger: `https://namablog.blogspot.com/feeds/posts/default`
+- Blogger: `https://namablog.blogspot.com/feeds/posts/default` (jika pemilik blog mematikan feed di Setelan → Feed situs, tulisan diambil dari halaman depan blog, hanya tulisan yang tampil di sana)
 - WordPress: `https://namablog.com/feed/`
 - Medium: `https://medium.com/feed/@nama`
 - Substack: `https://nama.substack.com/feed`
