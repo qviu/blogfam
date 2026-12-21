@@ -57,6 +57,16 @@ const safeUrl = (u, baseUrl) => {
   } catch { return ''; }
 };
 
+// Buang parameter pelacak (utm_…) dari tautan tulisan
+const stripTracking = (u) => {
+  if (!u) return u;
+  try {
+    const url = new URL(u);
+    for (const k of [...url.searchParams.keys()]) if (/^utm_/i.test(k)) url.searchParams.delete(k);
+    return url.href;
+  } catch { return u; }
+};
+
 const slugify = (s) => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'anggota';
 
@@ -202,7 +212,7 @@ function parseFeed(xml, member) {
   const maxAge = Number(config.maxPostAgeDays) || 0;
   const posts = [];
   for (const it of items) {
-    const link = safeUrl(it.link, base);
+    const link = stripTracking(safeUrl(it.link, base));
     if (!link) continue;
     let d = it.date ? new Date(it.date) : null;
     if (!d || isNaN(d)) d = null;
@@ -295,9 +305,16 @@ const arsipFile = path.join(ROOT, 'data', 'arsip.json');
 const arsip = existsSync(arsipFile) ? JSON.parse(await readFile(arsipFile, 'utf8')) : [];
 const linkKey = (l) => String(l).replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
 const byId = new Map();
-for (const m of members) for (const p of m.posts) { const k = linkKey(p.link); if (!byId.has(k)) byId.set(k, p); }
+// Tulisan yang sama bisa punya alamat berbeda (mis. blog pindah domain), jadi cek juga penulis + judul
+const titleKey = (p) => `${p.member}|${String(p.title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '')}`;
+const seenTitles = new Set();
+for (const m of members) for (const p of m.posts) { const k = linkKey(p.link); if (!byId.has(k)) { byId.set(k, p); seenTitles.add(titleKey(p)); } }
 const memberSlugs = new Set(members.map((m) => m.slug));
-for (const p of arsip) { const k = linkKey(p.link); if (!byId.has(k) && memberSlugs.has(p.member)) byId.set(k, p); }
+for (const p of arsip) {
+  const k = linkKey(p.link);
+  if (byId.has(k) || !memberSlugs.has(p.member) || seenTitles.has(titleKey(p))) continue;
+  byId.set(k, p);
+}
 let allPosts = [...byId.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 if (Number(config.maxPostsTotal) > 0) allPosts = allPosts.slice(0, Number(config.maxPostsTotal));
 const memberBySlug = new Map(members.map((m) => [m.slug, m]));
