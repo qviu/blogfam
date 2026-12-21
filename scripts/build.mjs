@@ -536,7 +536,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 ${ucapanHariIni.map((ucapan) => `<aside class="ucapan" data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
   <div class="wrap ucapan-inner">
     ${ucapan.ikon ? `<span class="ucapan-ikon" aria-hidden="true">${esc(ucapan.ikon)}</span>` : ''}
-    <p><strong class="ucapan-judul">${esc(ucapan.judul)}</strong>${ucapan.pesan ? ` <span>${esc(ucapan.pesan)}</span>` : ''}${ucapan.tautan ? ` <a href="${esc(ucapan.tautan)}">Baca selengkapnya</a>` : ''}</p>
+    <p><strong class="ucapan-judul">${esc(ucapan.judul)}</strong>${ucapan.pesan ? ` <span>${esc(ucapan.pesan)}</span>` : ''}${ucapan.tautan ? ` <a href="${esc(/^\/[^/]/.test(ucapan.tautan) ? u(ucapan.tautan) : ucapan.tautan)}">Baca selengkapnya</a>` : ''}</p>
     <button type="button" class="ucapan-tutup" aria-label="Tutup ucapan">×</button>
   </div>
 </aside>`).join('\n')}
