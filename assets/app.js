@@ -17,6 +17,17 @@
   });
 
   // Menu ponsel
+  // Tombol tema terang/gelap (pilihan disimpan di perangkat)
+  const temaBtn = document.querySelector('.tema-toggle');
+  const root = document.documentElement;
+  const setTema = (gelap) => {
+    if (gelap) root.dataset.tema = 'gelap'; else delete root.dataset.tema;
+    temaBtn?.setAttribute('aria-pressed', String(gelap));
+    try { localStorage.setItem('tema', gelap ? 'gelap' : 'terang'); } catch {}
+  };
+  temaBtn?.setAttribute('aria-pressed', String(root.dataset.tema === 'gelap'));
+  temaBtn?.addEventListener('click', () => setTema(root.dataset.tema !== 'gelap'));
+
   const toggle = document.querySelector('.nav-toggle');
   const nav = document.getElementById('nav');
   toggle?.addEventListener('click', () => {
