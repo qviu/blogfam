@@ -52,25 +52,9 @@ Isi database WordPress lama sudah diimpor satu kali dengan `scripts/impor-wordpr
 
 Database, data pengguna, dan kata sandi **tidak** disimpan di repositori ini.
 
-### Gambar lama yang perlu diunggah
+### Gambar lama
 
-Halaman Buku, Rekor, dan Lomba memakai gambar dari `wp-content/uploads` situs lama. Salin berkas-berkas ini dari hosting lama ke folder `static/` dengan jalur yang sama (misalnya `static/wp-content/uploads/2022/11/fff-182x300.png`). Sebelum berkasnya ada, gambar itu disembunyikan otomatis.
-
-```
-wp-content/uploads/2022/11/IMG-20221101-WA0008-227x300.jpg
-wp-content/uploads/2022/11/paiagammuri1-225x300.jpg
-wp-content/uploads/2022/11/bams-182x300.png
-wp-content/uploads/2022/11/fff-182x300.png
-wp-content/uploads/2022/11/kcab.jpg
-wp-content/uploads/2022/11/mtc-182x300.gif
-wp-content/uploads/2022/11/oks-206x300.jpg
-wp-content/uploads/2022/11/rj-190x300.jpeg
-wp-content/uploads/2022/11/tm-300x237.jpg
-wp-content/uploads/2022/11/pemenangke2.gif
-wp-content/uploads/2022/11/pemenangke3.gif
-wp-content/uploads/2022/11/favorite.gif
-images/events/krtn06/pemenangterbaik.gif
-```
+Gambar dari `wp-content/uploads` situs lama yang dipakai halaman Buku, Rekor, dan Lomba disimpan di `static/wp-content/uploads/`, dengan jalur yang sama seperti di situs lama. Satu gambar belum ada: `images/events/krtn06/pemenangterbaik.gif` (halaman pengumuman Lomba Masak 2006). Jika ditemukan, taruh di `static/images/events/krtn06/`. Gambar yang belum ada disembunyikan otomatis.
 
 ## Menambah atau mengubah halaman
 
