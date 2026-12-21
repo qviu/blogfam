@@ -1,0 +1,27 @@
+name: Gabung BlogFam
+description: Daftarkan blog Anda agar tulisannya tampil di BlogFam
+title: "Gabung: "
+labels: [gabung]
+body:
+  - type: input
+    id: nama
+    attributes: { label: Nama, placeholder: "Nama Anda" }
+    validations: { required: true }
+  - type: input
+    id: blog
+    attributes: { label: Nama blog }
+    validations: { required: true }
+  - type: input
+    id: url
+    attributes: { label: Alamat blog, placeholder: "https://namablog.blogspot.com/" }
+    validations: { required: true }
+  - type: input
+    id: feed
+    attributes: { label: Alamat feed RSS/Atom, placeholder: "https://namablog.blogspot.com/feeds/posts/default" }
+    validations: { required: true }
+  - type: input
+    id: avatar
+    attributes: { label: URL foto profil (opsional) }
+  - type: textarea
+    id: bio
+    attributes: { label: Perkenalan singkat (opsional) }

@@ -1,0 +1,78 @@
+(() => {
+  const BASE = document.body.dataset.base || '';
+
+  // Menu ponsel
+  const toggle = document.querySelector('.nav-toggle');
+  const nav = document.getElementById('nav');
+  toggle?.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  });
+
+  // Waktu relatif ("3 jam lalu")
+  const rtf = new Intl.RelativeTimeFormat('id', { numeric: 'auto' });
+  const rel = (iso) => {
+    const diff = (new Date(iso) - Date.now()) / 1000;
+    const steps = [[60, 'second'], [3600, 'minute'], [86400, 'hour'], [604800, 'day'], [2629800, 'week'], [31557600, 'month'], [Infinity, 'year']];
+    const div = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 };
+    for (const [lim, unit] of steps) if (Math.abs(diff) < lim) return rtf.format(Math.round(diff / div[unit]), unit);
+    return '';
+  };
+  const refreshTimes = (root = document) => {
+    root.querySelectorAll('time[datetime]').forEach((t) => {
+      const age = Date.now() - new Date(t.dateTime);
+      if (age < 7 * 864e5) t.textContent = rel(t.dateTime);
+    });
+    root.querySelectorAll('[data-rel]').forEach((el) => { el.textContent = rel(el.dataset.rel); });
+  };
+  refreshTimes();
+
+  const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = (s = '') => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+  // Cari anggota (halaman /anggota/)
+  const qm = document.getElementById('qm');
+  qm?.addEventListener('input', () => {
+    const q = norm(qm.value.trim());
+    document.querySelectorAll('.member').forEach((el) => { el.hidden = q && !el.dataset.search.includes(q); });
+  });
+
+  // Cari tulisan (beranda) — memakai posts.json
+  const q = document.getElementById('q');
+  if (!q) return;
+  const results = document.getElementById('results');
+  const listing = document.getElementById('listing');
+  let data = null; let loading = null;
+  const load = () => loading ||= fetch(`${BASE}/posts.json`).then((r) => r.json()).then((d) => {
+    const members = new Map(d.members.map((m) => [m.slug, m]));
+    data = d.posts.map((p) => ({ ...p, m: members.get(p.member), hay: norm(`${p.title} ${p.excerpt} ${(p.tags || []).join(' ')} ${members.get(p.member)?.nama || ''} ${members.get(p.member)?.blog || ''}`) }));
+  });
+  const fmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+  const ini = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const av = (m) => m.avatar
+    ? `<img class="avatar" src="${esc(m.avatar)}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="avatar avatar-i" style="--h:${hue(m.nama)};width:28px;height:28px">${esc(ini(m.nama))}</span>`;
+  const card = (p) => `<article class="card${p.image ? ' has-img' : ''}">
+    ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
+    <div class="card-body">
+      ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${av(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(p.m.blog)}</small></span></a>` : ''}
+      <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a></h2>
+      ${p.excerpt ? `<p class="excerpt">${esc(p.excerpt)}</p>` : ''}
+      <div class="meta">${p.date ? `<time datetime="${p.date}">${fmt.format(new Date(p.date))}</time>` : ''}</div>
+    </div></article>`;
+
+  const run = () => {
+    const terms = norm(q.value.trim()).split(/\s+/).filter(Boolean);
+    if (!terms.length) { results.hidden = true; listing.hidden = false; return; }
+    if (!data) { load().then(run); return; }
+    const hits = data.filter((p) => terms.every((t) => p.hay.includes(t))).slice(0, 60);
+    results.innerHTML = hits.length ? hits.map(card).join('') : `<div class="empty no-result"><p>Tidak ada tulisan yang cocok dengan “${esc(q.value)}”.</p></div>`;
+    refreshTimes(results);
+    results.hidden = false; listing.hidden = true;
+  };
+  let t;
+  q.addEventListener('focus', load, { once: true });
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 120); });
+})();

@@ -1,0 +1,568 @@
+// BlogFam — pembangun situs statis.
+// Mengambil RSS/Atom tiap anggota, lalu menulis HTML ke folder _site/.
+// Jalankan: node scripts/build.mjs   (butuh Node 20+)
+
+import { XMLParser } from 'fast-xml-parser';
+import { readFile, writeFile, mkdir, rm, cp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, process.env.OUT_DIR || '_site');
+const config = JSON.parse(await readFile(path.join(ROOT, 'config.json'), 'utf8'));
+const membersRaw = JSON.parse(await readFile(path.join(ROOT, 'anggota.json'), 'utf8'));
+
+// BASE_PATH: "" untuk domain sendiri, "/nama-repo" untuk username.github.io/nama-repo
+const BASE = (process.env.BASE_PATH ?? '').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || config.url || '').replace(/\/+$/, '');
+const NOW = new Date();
+const TZ = config.timezone || 'Asia/Jakarta';
+const FETCH_TIMEOUT = 20000;
+const CONCURRENCY = 8;
+const UA = `BlogFamBot/2.0 (+${SITE_URL || 'https://github.com'})`;
+
+// ---------- utilitas ----------
+const esc = (s = '') => String(s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', laquo: '«', raquo: '»', copy: '©', reg: '®', trade: '™', bull: '•', middot: '·' };
+const decode = (s = '') => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') {
+    const n = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    try { return String.fromCodePoint(n); } catch { return m; }
+  }
+  return ENT[e.toLowerCase()] ?? m;
+});
+
+const stripHtml = (html = '') => decode(String(html)
+  .replace(/<(script|style|noscript|iframe|figure|figcaption)[\s\S]*?<\/\1>/gi, ' ')
+  .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>|<\/h\d>/gi, ' ')
+  .replace(/<[^>]+>/g, ' '))
+  .replace(/\s+/g, ' ').trim();
+
+const truncate = (s, n) => {
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–—-]+$/, '') + '…';
+};
+
+const safeUrl = (u, baseUrl) => {
+  if (!u) return '';
+  try {
+    const url = new URL(String(u).trim(), baseUrl || undefined);
+    return /^https?:$/.test(url.protocol) ? url.href : '';
+  } catch { return ''; }
+};
+
+const slugify = (s) => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'anggota';
+
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const text = (x) => {
+  if (x == null) return '';
+  if (typeof x === 'string' || typeof x === 'number') return String(x);
+  if (Array.isArray(x)) return text(x[0]);
+  if (typeof x === 'object') return text(x['#text'] ?? '');
+  return '';
+};
+
+const fmtDate = (d) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(d);
+const fmtDateTime = (d) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ, timeZoneName: 'short' }).format(d);
+
+const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+// ---------- pengambilan feed ----------
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  processEntities: true,
+  htmlEntities: true,
+  trimValues: true,
+  parseTagValue: false,
+});
+
+async function fetchText(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const head = buf.subarray(0, 200).toString('latin1');
+  const ctype = res.headers.get('content-type') || '';
+  const enc = (head.match(/encoding=["']([\w-]+)["']/i)?.[1] || ctype.match(/charset=([\w-]+)/i)?.[1] || 'utf-8').toLowerCase();
+  try { return new TextDecoder(enc).decode(buf); } catch { return buf.toString('utf8'); }
+}
+
+function firstImg(html, base) {
+  const m = String(html || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+  return m ? safeUrl(decode(m[1]), base) : '';
+}
+
+function betterThumb(u) {
+  // Thumbnail Blogger kecil (s72-c) -> ukuran lebih besar
+  return u.replace(/\/s72(-c)?\//, '/w480-h300-c/').replace(/=s72(-c)?$/, '=w480-h300-c');
+}
+
+function pickImage(it, html, base) {
+  const cands = [];
+  for (const m of arr(it['media:thumbnail'])) cands.push(m?.['@_url']);
+  for (const m of arr(it['media:content'])) {
+    if (!m) continue;
+    if (!m['@_medium'] || m['@_medium'] === 'image' || /^image\//.test(m['@_type'] || '')) cands.push(m['@_url']);
+    for (const t of arr(m['media:thumbnail'])) cands.push(t?.['@_url']);
+  }
+  for (const m of arr(it['media:group'])) for (const c of arr(m?.['media:content'])) cands.push(c?.['@_url']);
+  for (const e of arr(it.enclosure)) if (/^image\//.test(e?.['@_type'] || '')) cands.push(e['@_url']);
+  for (const l of arr(it.link)) if (l?.['@_rel'] === 'enclosure' && /^image\//.test(l['@_type'] || '')) cands.push(l['@_href']);
+  for (const c of cands) { const u = safeUrl(c, base); if (u) return betterThumb(u); }
+  const fromHtml = firstImg(html, base);
+  return fromHtml ? betterThumb(fromHtml) : '';
+}
+
+function atomLink(links) {
+  const ls = arr(links);
+  const alt = ls.find((l) => typeof l === 'object' && (!l['@_rel'] || l['@_rel'] === 'alternate') && (!l['@_type'] || /html/.test(l['@_type'])));
+  if (alt) return alt['@_href'];
+  const any = ls.find((l) => typeof l === 'string' || l?.['@_href']);
+  return typeof any === 'string' ? any : any?.['@_href'];
+}
+
+function parseFeed(xml, member) {
+  const doc = parser.parse(xml);
+  let items = []; let channelImage = ''; let base = member.url;
+  if (doc.rss?.channel) {
+    const ch = arr(doc.rss.channel)[0];
+    base = safeUrl(text(ch.link), member.url) || member.url;
+    channelImage = safeUrl(text(ch.image?.url), base);
+    items = arr(ch.item).map((it) => {
+      const html = text(it['content:encoded']) || text(it.description);
+      return {
+        title: text(it.title),
+        link: text(it.link) || (it.guid?.['@_isPermaLink'] !== 'false' ? text(it.guid) : ''),
+        date: text(it.pubDate) || text(it['dc:date']) || text(it.published) || text(it.updated),
+        html, summary: text(it.description),
+        categories: arr(it.category).map(text),
+        image: pickImage(it, html, base),
+      };
+    });
+  } else if (doc.feed) {
+    const f = doc.feed;
+    base = safeUrl(atomLink(f.link), member.url) || member.url;
+    channelImage = safeUrl(text(f.logo) || text(f.icon), base);
+    items = arr(f.entry).map((it) => {
+      const html = text(it.content) || text(it.summary);
+      return {
+        title: text(it.title),
+        link: atomLink(it.link),
+        date: text(it.published) || text(it.updated) || text(it.issued),
+        html, summary: text(it.summary),
+        categories: arr(it.category).map((c) => c?.['@_term'] || text(c)),
+        image: pickImage(it, html, base),
+      };
+    });
+  } else if (doc['rdf:RDF']) {
+    const r = doc['rdf:RDF'];
+    items = arr(r.item).map((it) => ({
+      title: text(it.title), link: text(it.link), date: text(it['dc:date']),
+      html: text(it['content:encoded']) || text(it.description), summary: text(it.description),
+      categories: arr(it['dc:subject']).map(text), image: firstImg(text(it['content:encoded']) || text(it.description), base),
+    }));
+  } else {
+    throw new Error('Format feed tidak dikenali (bukan RSS/Atom)');
+  }
+
+  const maxAge = Number(config.maxPostAgeDays) || 0;
+  const posts = [];
+  for (const it of items) {
+    const link = safeUrl(it.link, base);
+    if (!link) continue;
+    let d = it.date ? new Date(it.date) : null;
+    if (!d || isNaN(d)) d = null;
+    if (d && d > NOW) d = NOW; // tanggal di masa depan dipangkas ke sekarang
+    if (d && maxAge && (NOW - d) / 864e5 > maxAge) continue;
+    const plain = stripHtml(it.summary || it.html);
+    posts.push({
+      id: link,
+      title: stripHtml(it.title) || '(Tanpa judul)',
+      link,
+      date: d ? d.toISOString() : null,
+      excerpt: truncate(plain, 240),
+      image: it.image || '',
+      tags: [...new Set(it.categories.map((c) => stripHtml(c)).filter(Boolean))].slice(0, 4),
+      member: member.slug,
+    });
+  }
+  posts.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return { posts: posts.slice(0, config.maxPostsPerMember || 30), channelImage };
+}
+
+async function loadPrevious() {
+  // Data dari build sebelumnya (situs yang sedang tayang) dipakai jika feed anggota sedang gagal.
+  if (!SITE_URL || process.env.NO_FALLBACK) return null;
+  try {
+    const res = await fetch(`${SITE_URL}${BASE}/posts.json`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(FETCH_TIMEOUT) });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+
+async function pool(list, n, fn) {
+  const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); }
+  }));
+  return out;
+}
+
+// ---------- data anggota ----------
+const seen = new Set();
+const members = membersRaw.filter((m) => m && m.feed).map((m) => {
+  const nama = String(m.nama || m.name || 'Anggota').trim();
+  let slug = slugify(m.slug || nama); let k = 2;
+  while (seen.has(slug)) slug = `${slugify(m.slug || nama)}-${k++}`;
+  seen.add(slug);
+  return {
+    slug, nama,
+    blog: String(m.blog || '').trim() || nama,
+    url: safeUrl(m.url) || safeUrl(m.feed),
+    feed: safeUrl(m.feed),
+    avatar: safeUrl(m.avatar),
+    bio: String(m.bio || '').trim(),
+  };
+}).filter((m) => m.feed);
+
+console.log(`Mengambil ${members.length} feed…`);
+const previous = await loadPrevious();
+const prevBySlug = new Map();
+if (previous?.posts) for (const p of previous.posts) {
+  if (!prevBySlug.has(p.member)) prevBySlug.set(p.member, []);
+  prevBySlug.get(p.member).push(p);
+}
+
+const status = await pool(members, CONCURRENCY, async (m) => {
+  const t0 = Date.now();
+  try {
+    const xml = await fetchText(m.feed);
+    const { posts, channelImage } = parseFeed(xml, m);
+    if (!m.avatar && channelImage) m.avatar = channelImage;
+    m.posts = posts;
+    console.log(`  ✓ ${m.nama}: ${posts.length} tulisan (${Date.now() - t0} ms)`);
+    return { slug: m.slug, ok: true, count: posts.length };
+  } catch (err) {
+    const old = prevBySlug.get(m.slug) || [];
+    m.posts = old;
+    const msg = err?.name === 'TimeoutError' ? 'waktu habis' : (err?.message || String(err));
+    console.warn(`  ✗ ${m.nama}: ${msg}${old.length ? ` — memakai ${old.length} tulisan dari data sebelumnya` : ''}`);
+    return { slug: m.slug, ok: false, error: msg, count: old.length };
+  }
+});
+
+const byId = new Map();
+for (const m of members) for (const p of m.posts) if (!byId.has(p.id)) byId.set(p.id, p);
+const allPosts = [...byId.values()]
+  .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  .slice(0, config.maxPostsTotal || 1000);
+const memberBySlug = new Map(members.map((m) => [m.slug, m]));
+for (const m of members) {
+  m.posts = allPosts.filter((p) => p.member === m.slug);
+  m.lastDate = m.posts[0]?.date || null;
+}
+
+// ---------- template ----------
+const u = (p = '/') => `${BASE}${p}`;
+const abs = (p = '/') => `${SITE_URL}${BASE}${p}`;
+const ASSET_V = NOW.getTime().toString(36);
+
+function avatar(m, size = 40) {
+  if (m.avatar) {
+    return `<img class="avatar" src="${esc(m.avatar)}" alt="" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar avatar-i',textContent:'${esc(initials(m.nama))}',style:'--h:${hue(m.nama)};width:${size}px;height:${size}px'}))">`;
+  }
+  return `<span class="avatar avatar-i" style="--h:${hue(m.nama)};width:${size}px;height:${size}px" aria-hidden="true">${esc(initials(m.nama))}</span>`;
+}
+
+function timeTag(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `<time datetime="${esc(iso)}" title="${esc(fmtDateTime(d))}">${esc(fmtDate(d))}</time>`;
+}
+
+function card(p, { showAuthor = true } = {}) {
+  const m = memberBySlug.get(p.member);
+  return `<article class="card${p.image ? ' has-img' : ''}">
+  ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
+  <div class="card-body">
+    ${showAuthor && m ? `<a class="byline" href="${u(`/anggota/${m.slug}/`)}">${avatar(m, 28)}<span><strong>${esc(m.nama)}</strong><small>${esc(m.blog)}</small></span></a>` : ''}
+    <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a></h2>
+    ${p.excerpt ? `<p class="excerpt">${esc(p.excerpt)}</p>` : ''}
+    <div class="meta">${timeTag(p.date)}${p.tags?.length ? `<span class="tags">${p.tags.slice(0, 2).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</span>` : ''}</div>
+  </div>
+</article>`;
+}
+
+function pager(page, pages, prefix) {
+  if (pages <= 1) return '';
+  const href = (n) => (n === 1 ? u(prefix) : u(`${prefix}halaman/${n}/`));
+  const nums = [];
+  for (let n = 1; n <= pages; n++) {
+    if (n === 1 || n === pages || Math.abs(n - page) <= 2) nums.push(n);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  return `<nav class="pager" aria-label="Halaman">
+    ${page > 1 ? `<a href="${href(page - 1)}" rel="prev">← Sebelumnya</a>` : '<span class="disabled">← Sebelumnya</span>'}
+    <span class="nums">${nums.map((n) => (n === '…' ? '<span class="gap">…</span>' : n === page ? `<span aria-current="page">${n}</span>` : `<a href="${href(n)}">${n}</a>`)).join('')}</span>
+    ${page < pages ? `<a href="${href(page + 1)}" rel="next">Berikutnya →</a>` : '<span class="disabled">Berikutnya →</span>'}
+  </nav>`;
+}
+
+const activeMembers = [...members].filter((m) => m.lastDate).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
+
+function sidebar() {
+  return `<aside class="sidebar">
+  <section class="box box-join">
+    <h3>Punya blog?</h3>
+    <p>Bergabunglah dengan keluarga ${esc(config.title)}. Tulisan terbaru Anda akan tampil otomatis di sini.</p>
+    <a class="btn" href="${u('/gabung/')}">Gabung sekarang</a>
+  </section>
+  <section class="box">
+    <h3>Baru menulis</h3>
+    <ul class="mini-list">
+      ${activeMembers.slice(0, 10).map((m) => `<li><a href="${u(`/anggota/${m.slug}/`)}">${avatar(m, 32)}<span><strong>${esc(m.nama)}</strong><small>${timeTag(m.lastDate)}</small></span></a></li>`).join('') || '<li class="muted">Belum ada.</li>'}
+    </ul>
+    <a class="more" href="${u('/anggota/')}">Semua anggota →</a>
+  </section>
+  <section class="box">
+    <h3>Ikuti</h3>
+    <p class="muted">Langganan semua tulisan anggota lewat satu feed:</p>
+    <a class="rss" href="${u('/feed.xml')}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.2 19.8a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4ZM4 10.1v2.9a7 7 0 0 1 7 7h2.9A9.9 9.9 0 0 0 4 10.1Zm0-5.8v2.9A12.8 12.8 0 0 1 16.8 20h2.9A15.7 15.7 0 0 0 4 4.3Z"/></svg>feed.xml</a>
+  </section>
+</aside>`;
+}
+
+function layout({ title, description, pathName, body, active = '', noindex = false }) {
+  const fullTitle = title ? `${title} — ${config.title}` : `${config.title} — ${config.tagline}`;
+  const desc = description || config.description;
+  const nav = [['/', 'Beranda', 'home'], ['/anggota/', 'Anggota', 'anggota'], ['/tentang/', 'Tentang', 'tentang'], ['/gabung/', 'Gabung', 'gabung']];
+  return `<!DOCTYPE html>
+<html lang="${esc(config.language || 'id')}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(desc)}">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(abs(pathName))}">`}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(config.title)}">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(abs(pathName))}">
+<meta property="og:image" content="${esc(abs('/assets/og.png'))}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f6e66">
+<link rel="icon" href="${u('/assets/favicon.svg')}" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="${esc(config.title)}" href="${u('/feed.xml')}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="${u('/assets/style.css')}?v=${ASSET_V}">
+</head>
+<body data-base="${esc(BASE)}">
+<a class="skip" href="#isi">Lewati ke isi</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="${u('/')}" aria-label="${esc(config.title)} — beranda">
+      <img src="${u('/assets/logo.svg')}" alt="" width="36" height="36">
+      <span class="logo-text">Blog<em>Fam</em></span>
+    </a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span><span></span></button>
+    <nav id="nav" class="nav">
+      ${nav.map(([href, label, key]) => `<a href="${u(href)}"${key === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+    </nav>
+  </div>
+</header>
+<main id="isi">
+${body}
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <a class="logo logo-sm" href="${u('/')}"><img src="${u('/assets/logo.svg')}" alt="" width="28" height="28"><span class="logo-text">Blog<em>Fam</em></span></a>
+      <p>${esc(config.tagline)}. Setiap tulisan adalah milik penulisnya dan tautannya mengarah ke blog asli.</p>
+    </div>
+    <div class="footer-meta">
+      <p>Diperbarui <time datetime="${NOW.toISOString()}" data-updated>${esc(fmtDateTime(NOW))}</time></p>
+      <p><a href="${u('/feed.xml')}">RSS</a> · <a href="${u('/anggota/')}">${members.length} anggota</a> · <a href="${u('/gabung/')}">Gabung</a></p>
+      <p class="muted">© ${NOW.getFullYear()} ${esc(config.title)}</p>
+    </div>
+  </div>
+</footer>
+<script src="${u('/assets/app.js')}?v=${ASSET_V}" defer></script>
+</body>
+</html>`;
+}
+
+// ---------- penulisan berkas ----------
+async function writePage(rel, html) {
+  const file = path.join(OUT, rel);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, html);
+}
+
+await rm(OUT, { recursive: true, force: true });
+await mkdir(OUT, { recursive: true });
+await cp(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), { recursive: true });
+await writeFile(path.join(OUT, '.nojekyll'), '');
+if (config.domain && !BASE && !process.env.NO_CNAME) await writeFile(path.join(OUT, 'CNAME'), `${config.domain}\n`);
+
+const perPage = config.postsPerPage || 24;
+
+// Beranda + halaman berikutnya
+const pages = Math.max(1, Math.ceil(allPosts.length / perPage));
+for (let page = 1; page <= pages; page++) {
+  const slice = allPosts.slice((page - 1) * perPage, page * perPage);
+  const pathName = page === 1 ? '/' : `/halaman/${page}/`;
+  const hero = page === 1 ? `<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Komunitas blogger Indonesia</p>
+    <h1>Tulisan terbaru dari <span>keluarga besar</span> ${esc(config.title)}</h1>
+    <p class="lead">${esc(config.description)}</p>
+    <ul class="stats">
+      <li><strong>${members.length}</strong> anggota</li>
+      <li><strong>${allPosts.length}</strong> tulisan</li>
+      <li>diperbarui <strong data-rel="${NOW.toISOString()}">${esc(fmtDateTime(NOW))}</strong></li>
+    </ul>
+  </div>
+</section>` : `<section class="hero hero-sm"><div class="wrap"><h1>Tulisan terbaru <span>· halaman ${page}</span></h1></div></section>`;
+  const body = `${hero}
+<div class="wrap layout">
+  <div class="main-col">
+    <div class="toolbar">
+      <label class="search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><input type="search" id="q" placeholder="Cari judul, penulis, atau topik…" autocomplete="off" aria-label="Cari tulisan"></label>
+    </div>
+    <div id="results" class="grid" hidden></div>
+    <div id="listing">
+      ${slice.length ? `<div class="grid">${slice.map((p) => card(p)).join('\n')}</div>` : `<div class="empty"><h2>Belum ada tulisan</h2><p>Feed anggota belum berhasil diambil. Periksa daftar di <code>anggota.json</code>.</p></div>`}
+      ${pager(page, pages, '/')}
+    </div>
+  </div>
+  ${sidebar()}
+</div>`;
+  await writePage(page === 1 ? 'index.html' : `halaman/${page}/index.html`, layout({ pathName, body, active: page === 1 ? 'home' : '', title: page === 1 ? '' : `Halaman ${page}` }));
+}
+
+// Direktori anggota
+const sortedMembers = [...members].sort((a, b) => (b.lastDate || '').localeCompare(a.lastDate || '') || a.nama.localeCompare(b.nama, 'id'));
+await writePage('anggota/index.html', layout({
+  title: 'Anggota', pathName: '/anggota/', active: 'anggota',
+  description: `Daftar ${members.length} blogger anggota ${config.title}.`,
+  body: `<section class="hero hero-sm"><div class="wrap"><h1>Anggota <span>· ${members.length} blogger</span></h1><p class="lead">Kenali para penulis di balik ${esc(config.title)}. Diurutkan dari yang terakhir menulis.</p></div></section>
+<div class="wrap">
+  <div class="toolbar"><label class="search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><input type="search" id="qm" placeholder="Cari nama anggota atau blog…" autocomplete="off" aria-label="Cari anggota"></label></div>
+  <div class="members">
+  ${sortedMembers.map((m) => `<a class="member" href="${u(`/anggota/${m.slug}/`)}" data-search="${esc(`${m.nama} ${m.blog} ${m.url}`.toLowerCase())}">
+    ${avatar(m, 56)}
+    <span class="member-info"><strong>${esc(m.nama)}</strong><span>${esc(m.blog)}</span>
+    <small>${m.posts.length} tulisan${m.lastDate ? ` · terakhir ${timeTag(m.lastDate)}` : ''}</small></span>
+  </a>`).join('\n')}
+  </div>
+</div>`,
+}));
+
+// Halaman tiap anggota
+for (const m of members) {
+  const st = status.find((s) => s.slug === m.slug);
+  let host = ''; try { host = new URL(m.url).host; } catch {}
+  await writePage(`anggota/${m.slug}/index.html`, layout({
+    title: m.nama, pathName: `/anggota/${m.slug}/`, active: 'anggota',
+    description: m.bio || `Tulisan terbaru ${m.nama} di ${m.blog}.`,
+    body: `<section class="hero hero-sm profile"><div class="wrap profile-inner">
+  ${avatar(m, 96)}
+  <div>
+    <p class="eyebrow"><a href="${u('/anggota/')}">← Semua anggota</a></p>
+    <h1>${esc(m.nama)}</h1>
+    <p class="lead"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.blog)}</a>${host ? ` <span class="muted">· ${esc(host)}</span>` : ''}</p>
+    ${m.bio ? `<p>${esc(m.bio)}</p>` : ''}
+    <p class="profile-links"><a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Kunjungi blog</a> <a class="btn btn-ghost" href="${esc(m.feed)}" target="_blank" rel="noopener">Feed</a></p>
+    ${st && !st.ok ? `<p class="notice">Feed blog ini sedang tidak bisa diambil (${esc(st.error)}).${m.posts.length ? ' Menampilkan data terakhir yang tersimpan.' : ''}</p>` : ''}
+  </div>
+</div></section>
+<div class="wrap">
+  ${m.posts.length ? `<div class="grid">${m.posts.map((p) => card(p, { showAuthor: false })).join('\n')}</div>` : '<div class="empty"><p>Belum ada tulisan yang bisa ditampilkan.</p></div>'}
+</div>`,
+  }));
+}
+
+// Halaman konten statis (content/*.html)
+async function contentPage(name, title, active) {
+  const file = path.join(ROOT, 'content', `${name}.html`);
+  if (!existsSync(file)) return;
+  let html = await readFile(file, 'utf8');
+  html = html.replaceAll('{{title}}', esc(config.title)).replaceAll('{{base}}', BASE)
+    .replaceAll('{{joinUrl}}', esc(config.joinUrl || '#')).replaceAll('{{members}}', String(members.length));
+  await writePage(`${name}/index.html`, layout({
+    title, pathName: `/${name}/`, active,
+    body: `<section class="hero hero-sm"><div class="wrap"><h1>${esc(title)}</h1></div></section><div class="wrap prose">${html}</div>`,
+  }));
+}
+await contentPage('tentang', `Tentang ${config.title}`, 'tentang');
+await contentPage('gabung', 'Gabung', 'gabung');
+
+// 404
+await writePage('404.html', layout({
+  title: 'Halaman tidak ditemukan', pathName: '/404.html', noindex: true,
+  body: `<section class="hero"><div class="wrap"><p class="eyebrow">404</p><h1>Halaman ini <span>tidak ditemukan</span></h1><p class="lead">Mungkin tautannya sudah berubah. Kembali ke <a href="${u('/')}">beranda</a> untuk membaca tulisan terbaru.</p></div></section>`,
+}));
+
+// Feed gabungan
+const rssItems = allPosts.slice(0, 50).map((p) => {
+  const m = memberBySlug.get(p.member);
+  return `<item>
+<title>${esc(p.title)}</title>
+<link>${esc(p.link)}</link>
+<guid isPermaLink="true">${esc(p.link)}</guid>
+${p.date ? `<pubDate>${new Date(p.date).toUTCString()}</pubDate>` : ''}
+<dc:creator>${esc(m?.nama || '')}</dc:creator>
+<description>${esc(p.excerpt)}</description>
+${(p.tags || []).map((t) => `<category>${esc(t)}</category>`).join('')}
+</item>`;
+}).join('\n');
+await writeFile(path.join(OUT, 'feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>${esc(config.title)}</title>
+<link>${esc(abs('/'))}</link>
+<atom:link href="${esc(abs('/feed.xml'))}" rel="self" type="application/rss+xml"/>
+<description>${esc(config.description)}</description>
+<language>${esc(config.language || 'id')}</language>
+<lastBuildDate>${NOW.toUTCString()}</lastBuildDate>
+${rssItems}
+</channel>
+</rss>
+`);
+
+// Data JSON (pencarian & cadangan untuk build berikutnya)
+await writeFile(path.join(OUT, 'posts.json'), JSON.stringify({
+  updated: NOW.toISOString(),
+  members: members.map(({ slug, nama, blog, url, avatar: av }) => ({ slug, nama, blog, url, avatar: av })),
+  posts: allPosts,
+  status,
+}));
+
+// Sitemap
+const urls = ['/', '/anggota/', '/tentang/', '/gabung/', ...members.map((m) => `/anggota/${m.slug}/`)];
+for (let n = 2; n <= pages; n++) urls.push(`/halaman/${n}/`);
+await writeFile(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((p) => `<url><loc>${esc(abs(p))}</loc><lastmod>${NOW.toISOString()}</lastmod></url>`).join('\n')}
+</urlset>
+`);
+await writeFile(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${abs('/sitemap.xml')}\n`);
+
+const failed = status.filter((s) => !s.ok).length;
+console.log(`Selesai: ${allPosts.length} tulisan dari ${members.length} anggota, ${pages} halaman beranda, ${failed} feed gagal → ${path.relative(ROOT, OUT)}/`);

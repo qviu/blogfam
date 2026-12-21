@@ -1,0 +1,18 @@
+[
+  {
+    "nama": "Contoh Anggota Satu",
+    "blog": "Catatan Keluarga",
+    "url": "https://contoh-satu.blogspot.com/",
+    "feed": "https://contoh-satu.blogspot.com/feeds/posts/default",
+    "avatar": "",
+    "bio": "Ganti entri ini dengan data anggota asli."
+  },
+  {
+    "nama": "Contoh Anggota Dua",
+    "blog": "Dapur dan Cerita",
+    "url": "https://contoh-dua.wordpress.com/",
+    "feed": "https://contoh-dua.wordpress.com/feed/",
+    "avatar": "",
+    "bio": ""
+  }
+]
