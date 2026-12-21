@@ -16,7 +16,7 @@ TABLES = {'wp_posts', 'wp_postmeta', 'wp_terms', 'wp_term_taxonomy', 'wp_term_re
 
 # feed_id FeedWordPress (wp_links.link_id) -> slug anggota di anggota.json
 FEED_TO_MEMBER = {
-    '1': 'suarane', '17': 'rane', '2': 'salmanbiroe', '3': 'bluepacker', '5': 'daengbattala',
+    '1': 'suarane', '17': 'suarane', '2': 'salmanbiroe', '3': 'bluepacker', '5': 'daengbattala',
     '6': 'bisotisme', '7': 'ngecuprus', '8': 'serambirumahkita', '9': 'tuteh', '11': 'i-rara',
     '12': 'nunikutami', '13': 'iwok', '15': 'michael', '16': 'journeysofjoys',
 }

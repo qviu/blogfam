@@ -257,6 +257,8 @@ const members = membersRaw.filter((m) => m && m.feed).map((m) => {
     // Foto bisa berupa URL lengkap atau berkas di situs ini, mis. "/assets/anggota/nama.jpg"
     avatar: /^\/[^/]/.test(m.avatar || '') ? `${BASE}${m.avatar}` : safeUrl(m.avatar),
     bio: String(m.bio || '').trim(),
+    // Slug lama yang dialihkan ke profil ini (mis. setelah dua blog digabung)
+    alias: arr(m.alias).map((x) => slugify(x)).filter(Boolean),
   };
 }).filter((m) => m.feed);
 
@@ -567,6 +569,13 @@ for (const m of members) {
 </div>`,
   }));
   }
+}
+
+// Profil lama -> profil baru
+for (const m of members) for (const old of m.alias) {
+  if (memberBySlug.has(old)) continue;
+  const to = u(`/anggota/${m.slug}/`);
+  await writePage(`anggota/${old}/index.html`, `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Dialihkan…</title><link rel="canonical" href="${esc(abs(`/anggota/${m.slug}/`))}"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${esc(to)}"></head><body><p>Profil ini pindah ke <a href="${esc(to)}">${esc(m.nama)}</a>.</p></body></html>`);
 }
 
 // Halaman konten statis: content/a/b.html -> /a/b/

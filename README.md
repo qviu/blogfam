@@ -31,7 +31,7 @@ Edit `anggota.json`:
 }
 ```
 
-Hanya `nama` dan `feed` yang wajib. `avatar` boleh berupa URL foto, atau berkas di situs ini, misalnya `/assets/anggota/michael.jpg` (simpan fotonya di folder `assets/anggota/`, ukuran persegi sekitar 256×256 piksel). `slug` menentukan alamat profil (`/anggota/<slug>/`) dan menghubungkan anggota dengan tulisan arsipnya, jadi jangan diubah untuk anggota lama. Jika `avatar` kosong, dipakai logo dari feed atau inisial nama. Commit perubahan, dan situs langsung dibangun ulang.
+Hanya `nama` dan `feed` yang wajib. `avatar` boleh berupa URL foto, atau berkas di situs ini, misalnya `/assets/anggota/michael.jpg` (simpan fotonya di folder `assets/anggota/`, ukuran persegi sekitar 256×256 piksel). `slug` menentukan alamat profil (`/anggota/<slug>/`) dan menghubungkan anggota dengan tulisan arsipnya, jadi jangan diubah untuk anggota lama. Jika seorang anggota pindah atau menggabungkan blog, isi `alias` dengan slug lama (misalnya `"alias": ["rane"]`) agar alamat profil lama dialihkan ke profil barunya. Jika `avatar` kosong, dipakai logo dari feed atau inisial nama. Commit perubahan, dan situs langsung dibangun ulang.
 
 Alamat feed yang umum:
 
