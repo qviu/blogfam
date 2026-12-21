@@ -206,6 +206,11 @@ main { flex: 1; }
 .prose .center { text-align: center; }
 .prose .center img { margin-inline: auto; }
 .prose a { word-break: break-word; }
+.logo-lama { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 32px; }
+.logo-lama figure { margin: 0; text-align: center; }
+.logo-lama img { margin: 0 auto 8px; border-radius: 0; height: 120px; width: auto; }
+.logo-lama img.piksel { image-rendering: pixelated; }
+.logo-lama figcaption { font-size: .9rem; color: var(--muted); }
 .video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: #000; margin: 8px 0 24px; box-shadow: var(--shadow); }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .child-list { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 24px; }
