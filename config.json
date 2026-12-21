@@ -1,14 +1,14 @@
 {
   "title": "BlogFam",
-  "tagline": "Keluarga besar blogger Indonesia",
-  "description": "BlogFam mengumpulkan tulisan terbaru dari blog para anggota komunitas, diperbarui otomatis setiap jam.",
+  "tagline": "When Sharing Meets Caring",
+  "description": "Rumah bersama para blogger Indonesia. Tulisan terbaru dari blog anggota blogfam dikumpulkan di sini dan diperbarui otomatis setiap jam.",
   "url": "https://blogfam.com",
   "domain": "blogfam.com",
   "language": "id",
   "timezone": "Asia/Jakarta",
   "postsPerPage": 24,
   "maxPostsPerMember": 30,
-  "maxPostsTotal": 1000,
+  "maxPostsTotal": 0,
   "maxPostAgeDays": 0,
   "joinUrl": "https://github.com/qviu/blogfam/issues/new?template=gabung.yml"
 }

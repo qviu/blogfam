@@ -28,6 +28,12 @@
   };
   refreshTimes();
 
+  // Gambar lama yang belum tersedia disembunyikan
+  document.querySelectorAll('.prose img').forEach((img) => {
+    const hide = () => { img.style.display = 'none'; };
+    if (img.complete && !img.naturalWidth) hide(); else img.addEventListener('error', hide);
+  });
+
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s = '') => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 

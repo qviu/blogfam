@@ -3,7 +3,7 @@
 // Jalankan: node scripts/build.mjs   (butuh Node 20+)
 
 import { XMLParser } from 'fast-xml-parser';
-import { readFile, writeFile, mkdir, rm, cp } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, cp, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -264,11 +264,16 @@ const status = await pool(members, CONCURRENCY, async (m) => {
   }
 });
 
+// Gabungkan dengan arsip lama (data/arsip.json, hasil impor dari WordPress)
+const arsipFile = path.join(ROOT, 'data', 'arsip.json');
+const arsip = existsSync(arsipFile) ? JSON.parse(await readFile(arsipFile, 'utf8')) : [];
+const linkKey = (l) => String(l).replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
 const byId = new Map();
-for (const m of members) for (const p of m.posts) if (!byId.has(p.id)) byId.set(p.id, p);
-const allPosts = [...byId.values()]
-  .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-  .slice(0, config.maxPostsTotal || 1000);
+for (const m of members) for (const p of m.posts) { const k = linkKey(p.link); if (!byId.has(k)) byId.set(k, p); }
+const memberSlugs = new Set(members.map((m) => m.slug));
+for (const p of arsip) { const k = linkKey(p.link); if (!byId.has(k) && memberSlugs.has(p.member)) byId.set(k, p); }
+let allPosts = [...byId.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+if (Number(config.maxPostsTotal) > 0) allPosts = allPosts.slice(0, Number(config.maxPostsTotal));
 const memberBySlug = new Map(members.map((m) => [m.slug, m]));
 for (const m of members) {
   m.posts = allPosts.filter((p) => p.member === m.slug);
@@ -348,7 +353,7 @@ function sidebar() {
 function layout({ title, description, pathName, body, active = '', noindex = false }) {
   const fullTitle = title ? `${title} — ${config.title}` : `${config.title} — ${config.tagline}`;
   const desc = description || config.description;
-  const nav = [['/', 'Beranda', 'home'], ['/anggota/', 'Anggota', 'anggota'], ['/tentang/', 'Tentang', 'tentang'], ['/gabung/', 'Gabung', 'gabung']];
+  const nav = [['/', 'Rumah', 'home'], ['/anggota/', 'Anggota', 'anggota'], ['/ngoblog/', 'Ngoblog', 'ngoblog'], ['/buku/', 'Buku', 'buku'], ['/arsip/', 'Arsip', 'arsip'], ['/gabung/', 'Gabung', 'gabung']];
   return `<!DOCTYPE html>
 <html lang="${esc(config.language || 'id')}">
 <head>
@@ -394,11 +399,11 @@ ${body}
   <div class="wrap footer-inner">
     <div>
       <a class="logo logo-sm" href="${u('/')}"><img src="${u('/assets/logo-144.png')}" alt="" width="36" height="36"><span class="logo-text">blog<em>fam</em></span></a>
-      <p>${esc(config.tagline)}. Setiap tulisan adalah milik penulisnya dan tautannya mengarah ke blog asli.</p>
+      <p><em>${esc(config.tagline)}.</em> Komunitas blogger Indonesia. Setiap tulisan adalah milik penulisnya dan tautannya mengarah ke blog asli.</p>
     </div>
     <div class="footer-meta">
       <p>Diperbarui <time datetime="${NOW.toISOString()}" data-updated>${esc(fmtDateTime(NOW))}</time></p>
-      <p><a href="${u('/feed.xml')}">RSS</a> · <a href="${u('/anggota/')}">${members.length} anggota</a> · <a href="${u('/gabung/')}">Gabung</a></p>
+      <p><a href="${u('/tentang/')}">Tentang</a> · <a href="${u('/rekor/')}">Rekor MURI</a> · <a href="${u('/anggota/')}">${members.length} anggota</a> · <a href="${u('/feed.xml')}">RSS</a></p>
       <p class="muted">© ${NOW.getFullYear()} ${esc(config.title)}</p>
     </div>
   </div>
@@ -418,6 +423,8 @@ async function writePage(rel, html) {
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 await cp(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), { recursive: true });
+// Berkas apa adanya (mis. gambar lama wp-content/uploads/...) disalin ke akar situs
+if (existsSync(path.join(ROOT, 'static'))) await cp(path.join(ROOT, 'static'), OUT, { recursive: true });
 await writeFile(path.join(OUT, '.nojekyll'), '');
 if (config.domain && !BASE && !process.env.NO_CNAME) await writeFile(path.join(OUT, 'CNAME'), `${config.domain}\n`);
 
@@ -430,7 +437,7 @@ for (let page = 1; page <= pages; page++) {
   const pathName = page === 1 ? '/' : `/halaman/${page}/`;
   const hero = page === 1 ? `<section class="hero">
   <div class="wrap">
-    <p class="eyebrow">Komunitas blogger Indonesia</p>
+    <p class="eyebrow">${esc(config.tagline)}</p>
     <h1>Tulisan terbaru dari <span>keluarga besar</span> ${esc(config.title)}</h1>
     <p class="lead">${esc(config.description)}</p>
     <ul class="stats">
@@ -475,12 +482,17 @@ await writePage('anggota/index.html', layout({
 </div>`,
 }));
 
-// Halaman tiap anggota
+// Halaman tiap anggota (dengan halaman berikutnya bila tulisannya banyak)
 for (const m of members) {
   const st = status.find((s) => s.slug === m.slug);
   let host = ''; try { host = new URL(m.url).host; } catch {}
-  await writePage(`anggota/${m.slug}/index.html`, layout({
-    title: m.nama, pathName: `/anggota/${m.slug}/`, active: 'anggota',
+  const mPages = Math.max(1, Math.ceil(m.posts.length / perPage));
+  for (let page = 1; page <= mPages; page++) {
+  const prefix = `/anggota/${m.slug}/`;
+  const pathName = page === 1 ? prefix : `${prefix}halaman/${page}/`;
+  const slice = m.posts.slice((page - 1) * perPage, page * perPage);
+  await writePage(`${pathName.slice(1)}index.html`, layout({
+    title: page === 1 ? m.nama : `${m.nama} — halaman ${page}`, pathName, active: 'anggota',
     description: m.bio || `Tulisan terbaru ${m.nama} di ${m.blog}.`,
     body: `<section class="hero hero-sm profile"><div class="wrap profile-inner">
   ${avatar(m, 96)}
@@ -494,25 +506,62 @@ for (const m of members) {
   </div>
 </div></section>
 <div class="wrap">
-  ${m.posts.length ? `<div class="grid">${m.posts.map((p) => card(p, { showAuthor: false })).join('\n')}</div>` : '<div class="empty"><p>Belum ada tulisan yang bisa ditampilkan.</p></div>'}
+  ${m.posts.length ? `<p class="count">${m.posts.length} tulisan${mPages > 1 ? ` · halaman ${page} dari ${mPages}` : ''}</p><div class="grid">${slice.map((p) => card(p, { showAuthor: false })).join('\n')}</div>${pager(page, mPages, prefix)}` : '<div class="empty"><p>Belum ada tulisan yang bisa ditampilkan.</p></div>'}
 </div>`,
+  }));
+  }
+}
+
+// Halaman konten statis: content/a/b.html -> /a/b/
+// Baris pertama boleh berisi <!-- title: Judul Halaman -->
+const contentRoot = path.join(ROOT, 'content');
+const contentPages = [];
+async function walk(dir) {
+  for (const ent of await readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) await walk(full);
+    else if (ent.name.endsWith('.html')) contentPages.push(path.relative(contentRoot, full).replace(/\\/g, '/').replace(/\.html$/, ''));
+  }
+}
+if (existsSync(contentRoot)) await walk(contentRoot);
+const contentTitles = new Map();
+for (const rel of contentPages) {
+  const raw = await readFile(path.join(contentRoot, `${rel}.html`), 'utf8');
+  contentTitles.set(rel, raw.match(/<!--\s*title:\s*(.*?)\s*-->/)?.[1] || rel.split('/').pop());
+}
+for (const rel of contentPages.sort()) {
+  let html = await readFile(path.join(contentRoot, `${rel}.html`), 'utf8');
+  html = html.replace(/<!--\s*title:.*?-->\s*/, '')
+    .replaceAll('{{title}}', esc(config.title)).replaceAll('{{base}}', BASE)
+    .replaceAll('{{joinUrl}}', esc(config.joinUrl || '#')).replaceAll('{{members}}', String(members.length))
+    .replaceAll('{{posts}}', allPosts.length.toLocaleString('id-ID'));
+  const title = contentTitles.get(rel);
+  const parts = rel.split('/');
+  const crumbs = parts.slice(0, -1).map((_, i) => {
+    const r = parts.slice(0, i + 1).join('/');
+    return `<a href="${u(`/${r}/`)}">${esc(contentTitles.get(r) || parts[i])}</a>`;
+  });
+  // Halaman anak (mis. /buku/... di bawah /buku/)
+  const children = contentPages.filter((r) => r.startsWith(`${rel}/`) && r.split('/').length === parts.length + 1);
+  await writePage(`${rel}/index.html`, layout({
+    title, pathName: `/${rel}/`, active: parts[0] === 'rekor' ? 'arsip' : parts[0],
+    body: `<section class="hero hero-sm"><div class="wrap">${crumbs.length ? `<p class="eyebrow crumbs">${crumbs.join(' / ')}</p>` : ''}<h1>${esc(title)}</h1></div></section>
+<div class="wrap prose">${html}${children.length && !children.some((r) => html.includes(`/${r}/`)) ? `<ul class="child-list">${children.map((r) => `<li><a href="${u(`/${r}/`)}">${esc(contentTitles.get(r))}</a></li>`).join('')}</ul>` : ''}</div>`,
   }));
 }
 
-// Halaman konten statis (content/*.html)
-async function contentPage(name, title, active) {
-  const file = path.join(ROOT, 'content', `${name}.html`);
-  if (!existsSync(file)) return;
-  let html = await readFile(file, 'utf8');
-  html = html.replaceAll('{{title}}', esc(config.title)).replaceAll('{{base}}', BASE)
-    .replaceAll('{{joinUrl}}', esc(config.joinUrl || '#')).replaceAll('{{members}}', String(members.length));
-  await writePage(`${name}/index.html`, layout({
-    title, pathName: `/${name}/`, active,
-    body: `<section class="hero hero-sm"><div class="wrap"><h1>${esc(title)}</h1></div></section><div class="wrap prose">${html}</div>`,
-  }));
+// Alamat tulisan lama blogfam.com/<slug>/ -> tulisan asli di blog anggota
+const alihkanFile = path.join(ROOT, 'data', 'alihkan.json');
+let redirects = 0;
+if (existsSync(alihkanFile)) {
+  const map = JSON.parse(await readFile(alihkanFile, 'utf8'));
+  for (const [slug, target] of Object.entries(map)) {
+    const to = safeUrl(target);
+    if (!to || !/^[a-z0-9%_-]+$/i.test(slug) || existsSync(path.join(OUT, slug))) continue;
+    await writePage(`${slug}/index.html`, `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Dialihkan…</title><link rel="canonical" href="${esc(to)}"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${esc(to)}"></head><body><p>Tulisan ini sekarang ada di <a href="${esc(to)}">${esc(to)}</a>.</p></body></html>`);
+    redirects++;
+  }
 }
-await contentPage('tentang', `Tentang ${config.title}`, 'tentang');
-await contentPage('gabung', 'Gabung', 'gabung');
 
 // 404
 await writePage('404.html', layout({
@@ -556,7 +605,7 @@ await writeFile(path.join(OUT, 'posts.json'), JSON.stringify({
 }));
 
 // Sitemap
-const urls = ['/', '/anggota/', '/tentang/', '/gabung/', ...members.map((m) => `/anggota/${m.slug}/`)];
+const urls = ['/', '/anggota/', ...contentPages.map((r) => `/${r}/`), ...members.map((m) => `/anggota/${m.slug}/`)];
 for (let n = 2; n <= pages; n++) urls.push(`/halaman/${n}/`);
 await writeFile(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -566,4 +615,4 @@ ${urls.map((p) => `<url><loc>${esc(abs(p))}</loc><lastmod>${NOW.toISOString()}</
 await writeFile(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${abs('/sitemap.xml')}\n`);
 
 const failed = status.filter((s) => !s.ok).length;
-console.log(`Selesai: ${allPosts.length} tulisan dari ${members.length} anggota, ${pages} halaman beranda, ${failed} feed gagal → ${path.relative(ROOT, OUT)}/`);
+console.log(`Selesai: ${allPosts.length} tulisan dari ${members.length} anggota, ${pages} halaman beranda, ${contentPages.length} halaman statis, ${redirects} alamat lama dialihkan, ${failed} feed gagal → ${path.relative(ROOT, OUT)}/`);

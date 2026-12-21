@@ -6,10 +6,11 @@ Situs statis yang mengumpulkan tulisan terbaru dari blog para anggota lewat RSS/
 
 | Halaman | Isi |
 |---|---|
-| `/` | Tulisan terbaru semua anggota (24 per halaman, ada `/halaman/2/` dst.), kotak pencarian, sidebar "Baru menulis" |
+| `/` | Rumah: tulisan terbaru semua anggota (24 per halaman, ada `/halaman/2/` dst.), kotak pencarian, sidebar "Baru menulis" |
 | `/anggota/` | Direktori anggota, diurutkan dari yang terakhir menulis, bisa dicari |
-| `/anggota/nama-anggota/` | Profil dan tulisan satu anggota |
-| `/tentang/`, `/gabung/` | Halaman statis dari folder `content/` |
+| `/anggota/nama-anggota/` | Profil dan semua tulisan satu anggota (berhalaman) |
+| `/ngoblog/`, `/buku/`, `/arsip/`, `/rekor/`, `/tentang/`, `/gabung/` | Halaman statis dari folder `content/`, termasuk halaman lama blogfam.com dengan alamat yang sama |
+| `/<slug-lama>/` | Alamat tulisan lama blogfam.com, otomatis dialihkan ke tulisan aslinya di blog anggota |
 | `/feed.xml` | RSS gabungan 50 tulisan terbaru |
 | `/posts.json` | Data semua tulisan (untuk pencarian) |
 
@@ -30,7 +31,7 @@ Edit `anggota.json`:
 }
 ```
 
-Hanya `nama` dan `feed` yang wajib. Jika `avatar` kosong, dipakai logo dari feed atau inisial nama. Commit perubahan, dan situs langsung dibangun ulang.
+Hanya `nama` dan `feed` yang wajib. `slug` menentukan alamat profil (`/anggota/<slug>/`) dan menghubungkan anggota dengan tulisan arsipnya, jadi jangan diubah untuk anggota lama. Jika `avatar` kosong, dipakai logo dari feed atau inisial nama. Commit perubahan, dan situs langsung dibangun ulang.
 
 Alamat feed yang umum:
 
@@ -41,6 +42,47 @@ Alamat feed yang umum:
 
 Calon anggota bisa mendaftar lewat formulir Issue "Gabung BlogFam" (`.github/ISSUE_TEMPLATE/gabung.yml`). Pengurus menyalin datanya ke `anggota.json`.
 
+## Data dari situs WordPress lama
+
+Isi database WordPress lama sudah diimpor satu kali dengan `scripts/impor-wordpress.py`:
+
+- `data/arsip.json`: 1.981 tulisan anggota yang pernah tampil di blogfam.com (judul, tautan asli, tanggal, cuplikan, gambar, label). Arsip ini digabung dengan tulisan baru dari feed, jadi riwayat situs tidak hilang.
+- `data/alihkan.json`: alamat tulisan lama `blogfam.com/<slug>/` beserta tujuan pengalihannya.
+- `content/ngoblog/`, `content/buku/`, `content/arsip/`, `content/rekor.html`: halaman lama.
+
+Database, data pengguna, dan kata sandi **tidak** disimpan di repositori ini.
+
+### Gambar lama yang perlu diunggah
+
+Halaman Buku, Rekor, dan Lomba memakai gambar dari `wp-content/uploads` situs lama. Salin berkas-berkas ini dari hosting lama ke folder `static/` dengan jalur yang sama (misalnya `static/wp-content/uploads/2022/11/fff-182x300.png`). Sebelum berkasnya ada, gambar itu disembunyikan otomatis.
+
+```
+wp-content/uploads/2022/11/IMG-20221101-WA0008-227x300.jpg
+wp-content/uploads/2022/11/paiagammuri1-225x300.jpg
+wp-content/uploads/2022/11/bams-182x300.png
+wp-content/uploads/2022/11/fff-182x300.png
+wp-content/uploads/2022/11/kcab.jpg
+wp-content/uploads/2022/11/mtc-182x300.gif
+wp-content/uploads/2022/11/oks-206x300.jpg
+wp-content/uploads/2022/11/rj-190x300.jpeg
+wp-content/uploads/2022/11/tm-300x237.jpg
+wp-content/uploads/2022/11/pemenangke2.gif
+wp-content/uploads/2022/11/pemenangke3.gif
+wp-content/uploads/2022/11/favorite.gif
+images/events/krtn06/pemenangterbaik.gif
+```
+
+## Menambah atau mengubah halaman
+
+Buat berkas HTML di `content/`. Jalur berkas menjadi alamat halaman: `content/buku/judul.html` tampil di `/buku/judul/`. Baris pertama berisi judul:
+
+```html
+<!-- title: Judul Halaman -->
+<p>Isi halaman…</p>
+```
+
+Penanda yang bisa dipakai: `{{base}}` (awal alamat situs, pakai untuk tautan internal), `{{title}}`, `{{members}}`, `{{posts}}`, `{{joinUrl}}`.
+
 ## Pengaturan (`config.json`)
 
 | Kunci | Arti |
@@ -50,7 +92,7 @@ Calon anggota bisa mendaftar lewat formulir Issue "Gabung BlogFam" (`.github/ISS
 | `domain` | Domain sendiri; ditulis ke berkas `CNAME`. Kosongkan jika memakai `username.github.io` |
 | `postsPerPage` | Jumlah tulisan per halaman beranda |
 | `maxPostsPerMember` | Batas tulisan yang diambil dari tiap feed |
-| `maxPostsTotal` | Batas total tulisan di situs |
+| `maxPostsTotal` | Batas total tulisan di situs (0 = semua, termasuk arsip) |
 | `maxPostAgeDays` | Abaikan tulisan lebih tua dari N hari (0 = tidak dibatasi) |
 | `joinUrl` | Tautan tombol "Isi formulir pendaftaran". Bisa diganti dengan Google Form |
 
@@ -99,8 +141,11 @@ Hasilnya ada di folder `_site/`.
 ```
 anggota.json        daftar anggota dan feed-nya
 config.json         pengaturan situs
-content/            halaman Tentang dan Gabung (HTML biasa)
+content/            halaman statis (Tentang, Gabung, Ngoblog, Buku, Arsip, Rekor)
+data/               arsip tulisan lama dan daftar alamat lama
+static/             berkas yang disalin apa adanya (gambar lama)
 assets/             CSS, JS, logo, gambar pratinjau
 scripts/build.mjs   pengambil feed + pembuat halaman
+scripts/impor-wordpress.py  impor satu kali dari database WordPress lama
 .github/workflows/  jadwal build tiap jam dan deploy ke Pages
 ```
