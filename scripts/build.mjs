@@ -375,12 +375,13 @@ function brandify(html) {
       else if (/^<\/(script|style|title|textarea)>/i.test(part)) skip = Math.max(0, skip - 1);
       return part;
     }
-    return skip ? part : part.replace(/\bblogfam\b/gi, '<strong class="bf">$&</strong>');
+    return skip ? part : part.replace(/\bblogfam\b/gi, '<strong class="bf">blogfam</strong>');
   }).join('');
 }
 
 function layout(opts) {
-  const html = layoutRaw(opts);
+  // Nama komunitas selalu ditulis huruf kecil: "blogfam" (BlogFam/Blogfam ikut diseragamkan)
+  const html = layoutRaw(opts).replace(/\bblogfam\b/gi, 'blogfam');
   const i = html.indexOf('<body');
   return html.slice(0, i) + brandify(html.slice(i));
 }
@@ -617,7 +618,7 @@ ${p.date ? `<pubDate>${new Date(p.date).toUTCString()}</pubDate>` : ''}
 ${(p.tags || []).map((t) => `<category>${esc(t)}</category>`).join('')}
 </item>`;
 }).join('\n');
-await writeFile(path.join(OUT, 'feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+await writeFile(path.join(OUT, 'feed.xml'), (`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
 <title>${esc(config.title)}</title>
@@ -629,7 +630,7 @@ await writeFile(path.join(OUT, 'feed.xml'), `<?xml version="1.0" encoding="UTF-8
 ${rssItems}
 </channel>
 </rss>
-`);
+`).replace(/\bblogfam\b/gi, 'blogfam'));
 
 // Data JSON (pencarian & cadangan untuk build berikutnya)
 await writeFile(path.join(OUT, 'posts.json'), JSON.stringify({

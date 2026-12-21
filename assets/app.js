@@ -35,7 +35,7 @@
   });
 
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const bf = (s) => s.replace(/\bblogfam\b/gi, '<strong class="bf">$&</strong>');
+  const bf = (s) => s.replace(/\bblogfam\b/gi, '<strong class="bf">blogfam</strong>');
   const norm = (s = '') => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
   // Cari anggota (halaman /anggota/)
