@@ -342,21 +342,27 @@ function ucapanRange(x, year) {
   if (sampai < mulai) sampai = `${Number(year) + 1}${sampai.slice(4)}`; // mis. 12-31 s.d. 01-01
   return { mulai, sampai };
 }
-// Semua ucapan yang berlaku hari ini (bisa lebih dari satu, mis. Natal dan Saraswati)
+// Ucapan yang berlaku hari ini dan besok (bisa lebih dari satu, mis. Natal dan Saraswati).
+// Ucapan besok ikut ditulis tetapi tersembunyi; app.js memunculkannya tepat pukul 00.00 WIB,
+// jadi tidak perlu menunggu build per jam berikutnya.
+const BESOK = new Date(Date.parse(`${TODAY}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
 const ucapanHariIni = (() => {
-  const year = TODAY.slice(0, 4);
+  const year = Number(TODAY.slice(0, 4));
   const found = [];
   for (const x of ucapanList) {
     if (!x?.tanggal || !x?.judul) continue;
-    // Rentang yang melewati tahun baru: cek juga rentang yang dimulai tahun lalu
-    for (const y of [year, String(Number(year) - 1)]) {
-      const r = ucapanRange(x, y);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(r.mulai) && TODAY >= r.mulai && TODAY <= r.sampai) { found.push({ ...x, ...r }); break; }
+    // Rentang yang melewati tahun baru: cek juga rentang tahun lalu dan tahun depan
+    for (const y of [year, year - 1, year + 1]) {
+      const r = ucapanRange(x, String(y));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.mulai) && r.mulai <= BESOK && r.sampai >= TODAY) {
+        found.push({ ...x, ...r, aktif: TODAY >= r.mulai && TODAY <= r.sampai });
+        break;
+      }
     }
   }
   return found;
 })();
-for (const x of ucapanHariIni) console.log(`Ucapan hari ini (${TODAY}): ${x.judul}`);
+for (const x of ucapanHariIni) console.log(`Ucapan ${x.aktif ? `hari ini (${TODAY})` : `besok (${BESOK}, disiapkan)`}: ${x.judul}`);
 
 // Gabungkan dengan arsip lama (data/arsip.json, hasil impor dari WordPress)
 const arsipFile = path.join(ROOT, 'data', 'arsip.json');
@@ -544,7 +550,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
     </div>
   </div>
 </header>
-${ucapanHariIni.map((ucapan) => `<aside class="ucapan" data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
+${ucapanHariIni.map((ucapan) => `<aside class="ucapan"${ucapan.aktif ? '' : ' hidden'} data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
   <div class="wrap ucapan-inner">
     ${ucapan.ikon ? `<span class="ucapan-ikon" aria-hidden="true">${esc(ucapan.ikon)}</span>` : ''}
     <p><strong class="ucapan-judul">${esc(ucapan.judul)}</strong>${ucapan.pesan ? ` <span>${esc(ucapan.pesan)}</span>` : ''}${ucapan.tautan ? ` <a href="${esc(/^\/[^/]/.test(ucapan.tautan) ? u(ucapan.tautan) : ucapan.tautan)}">Baca selengkapnya</a>` : ''}</p>

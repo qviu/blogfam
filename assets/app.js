@@ -1,13 +1,14 @@
 (() => {
   const BASE = document.body.dataset.base || '';
 
-  // Ucapan terjadwal: sembunyikan bila tanggal (WIB) sudah lewat atau sudah ditutup pengunjung
+  // Ucapan terjadwal: tampil hanya pada tanggalnya (WIB) dan bila belum ditutup pengunjung
   document.querySelectorAll('.ucapan').forEach((uc) => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: uc.dataset.tz || 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     let closed = false;
     try { closed = (localStorage.getItem('ucapan-tutup') || '').split('|').includes(uc.dataset.id); } catch {}
-    if (closed || today < uc.dataset.mulai || today > uc.dataset.sampai) uc.remove();
-    else uc.querySelector('.ucapan-tutup')?.addEventListener('click', () => {
+    if (closed || today < uc.dataset.mulai || today > uc.dataset.sampai) { uc.remove(); return; }
+    uc.hidden = false; // ucapan "besok" yang disiapkan build sebelumnya kini sudah waktunya
+    uc.querySelector('.ucapan-tutup')?.addEventListener('click', () => {
       try {
         const list = (localStorage.getItem('ucapan-tutup') || '').split('|').filter(Boolean).slice(-20);
         localStorage.setItem('ucapan-tutup', [...list, uc.dataset.id].join('|'));
