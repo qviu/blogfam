@@ -364,8 +364,9 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:url" content="${esc(abs(pathName))}">
 <meta property="og:image" content="${esc(abs('/assets/og.png'))}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0f6e66">
-<link rel="icon" href="${u('/assets/favicon.svg')}" type="image/svg+xml">
+<meta name="theme-color" content="#f79434">
+<link rel="icon" href="${u('/assets/favicon.png')}" type="image/png">
+<link rel="apple-touch-icon" href="${u('/assets/apple-touch-icon.png')}">
 <link rel="alternate" type="application/rss+xml" title="${esc(config.title)}" href="${u('/feed.xml')}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -377,8 +378,8 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="logo" href="${u('/')}" aria-label="${esc(config.title)} — beranda">
-      <img src="${u('/assets/logo.svg')}" alt="" width="36" height="36">
-      <span class="logo-text">Blog<em>Fam</em></span>
+      <img src="${u('/assets/logo-144.png')}" alt="" width="48" height="48">
+      <span class="logo-text">blog<em>fam</em></span>
     </a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span><span></span></button>
     <nav id="nav" class="nav">
@@ -392,7 +393,7 @@ ${body}
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <div>
-      <a class="logo logo-sm" href="${u('/')}"><img src="${u('/assets/logo.svg')}" alt="" width="28" height="28"><span class="logo-text">Blog<em>Fam</em></span></a>
+      <a class="logo logo-sm" href="${u('/')}"><img src="${u('/assets/logo-144.png')}" alt="" width="36" height="36"><span class="logo-text">blog<em>fam</em></span></a>
       <p>${esc(config.tagline)}. Setiap tulisan adalah milik penulisnya dan tautannya mengarah ke blog asli.</p>
     </div>
     <div class="footer-meta">
