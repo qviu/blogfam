@@ -365,7 +365,27 @@ function sidebar() {
 </aside>`;
 }
 
-function layout({ title, description, pathName, body, active = '', noindex = false }) {
+// Setiap kata "blogfam" di teks halaman ditebalkan dan diberi warna oranye tua (kelas .bf).
+// Hanya teks yang tampil yang diubah: atribut, <head>, <script>, dan <style> dibiarkan.
+function brandify(html) {
+  let skip = 0;
+  return html.split(/(<[^>]*>)/).map((part) => {
+    if (part.startsWith('<')) {
+      if (/^<(script|style|title|textarea)\b/i.test(part)) skip++;
+      else if (/^<\/(script|style|title|textarea)>/i.test(part)) skip = Math.max(0, skip - 1);
+      return part;
+    }
+    return skip ? part : part.replace(/\bblogfam\b/gi, '<strong class="bf">$&</strong>');
+  }).join('');
+}
+
+function layout(opts) {
+  const html = layoutRaw(opts);
+  const i = html.indexOf('<body');
+  return html.slice(0, i) + brandify(html.slice(i));
+}
+
+function layoutRaw({ title, description, pathName, body, active = '', noindex = false }) {
   const fullTitle = title ? `${title} — ${config.title}` : `${config.title} — ${config.tagline}`;
   const desc = description || config.description;
   const nav = [['/', 'Rumah', 'home'], ['/anggota/', 'Anggota', 'anggota'], ['/ngoblog/', 'Ngoblog', 'ngoblog'], ['/buku/', 'Buku', 'buku'], ['/arsip/', 'Arsip', 'arsip'], ['/gabung/', 'Gabung', 'gabung']];

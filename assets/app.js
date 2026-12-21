@@ -35,6 +35,7 @@
   });
 
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const bf = (s) => s.replace(/\bblogfam\b/gi, '<strong class="bf">$&</strong>');
   const norm = (s = '') => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
   // Cari anggota (halaman /anggota/)
@@ -64,8 +65,8 @@
     ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
     <div class="card-body">
       ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${av(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(p.m.blog)}</small></span></a>` : ''}
-      <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a></h2>
-      ${p.excerpt ? `<p class="excerpt">${esc(p.excerpt)}</p>` : ''}
+      <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${bf(esc(p.title))}</a></h2>
+      ${p.excerpt ? `<p class="excerpt">${bf(esc(p.excerpt))}</p>` : ''}
       <div class="meta">${p.date ? `<time datetime="${p.date}">${fmt.format(new Date(p.date))}</time>` : ''}</div>
     </div></article>`;
 
