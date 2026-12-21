@@ -464,21 +464,32 @@ function sidebar() {
 }
 
 // Setiap kata "blogfam" di teks halaman ditebalkan dan diberi warna oranye tua (kelas .bf).
+// Ditulis huruf kecil, kecuali di awal kalimat: "Blogfam". Alamat seperti blogfam.com tetap huruf kecil.
 // Hanya teks yang tampil yang diubah: atribut, <head>, <script>, dan <style> dibiarkan.
+const BLOCK_TAG = /^<\/?(p|h[1-6]|li|ul|ol|dd|dt|td|th|tr|div|section|article|aside|header|footer|main|nav|blockquote|figcaption|br|hr)\b/i;
+const awalKalimat = (sebelum) => /(^|[.!?…]["'”’)\]]*\s+)["'“‘(\[]*$/.test(sebelum);
 function brandify(html) {
   let skip = 0;
+  let prev = ''; // teks sebelumnya di blok yang sama, untuk mengenali awal kalimat
   return html.split(/(<[^>]*>)/).map((part) => {
     if (part.startsWith('<')) {
       if (/^<(script|style|title|textarea)\b/i.test(part)) skip++;
       else if (/^<\/(script|style|title|textarea)>/i.test(part)) skip = Math.max(0, skip - 1);
+      if (BLOCK_TAG.test(part)) prev = '';
       return part;
     }
-    return skip ? part : part.replace(/\bblogfam\b/gi, '<strong class="bf">blogfam</strong>');
+    if (skip) return part;
+    const out = part.replace(/\bblogfam\b/gi, (m, off, str) => {
+      const kapital = awalKalimat((prev + str.slice(0, off)).trimStart()) && !/^\.[a-z]/i.test(str.slice(off + m.length));
+      return `<strong class="bf">${kapital ? 'Blogfam' : 'blogfam'}</strong>`;
+    });
+    prev = (prev + decode(part)).slice(-40);
+    return out;
   }).join('');
 }
 
 function layout(opts) {
-  // Nama komunitas selalu ditulis huruf kecil: "blogfam" (BlogFam/Blogfam ikut diseragamkan)
+  // Nama komunitas ditulis huruf kecil "blogfam" (BlogFam ikut diseragamkan); awal kalimat diatur brandify()
   const html = layoutRaw(opts).replace(/\bblogfam\b/gi, 'blogfam');
   const i = html.indexOf('<body');
   return html.slice(0, i) + brandify(html.slice(i));

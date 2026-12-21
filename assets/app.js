@@ -77,7 +77,11 @@
   });
 
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const bf = (s) => s.replace(/\bblogfam\b/gi, '<strong class="bf">blogfam</strong>');
+  // "blogfam" huruf kecil, kecuali di awal kalimat ("Blogfam"); blogfam.com tetap huruf kecil
+  const bf = (s) => s.replace(/\bblogfam\b/gi, (m, off, str) => {
+    const kapital = /(^|[.!?…]["'”’)\]]*\s+)["'“‘(\[]*$/.test(str.slice(0, off).trimStart()) && !/^\.[a-z]/i.test(str.slice(off + m.length));
+    return `<strong class="bf">${kapital ? 'Blogfam' : 'blogfam'}</strong>`;
+  });
   const norm = (s = '') => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
   // Cari anggota (halaman /anggota/)
