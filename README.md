@@ -75,7 +75,7 @@ Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalny
 [
   { "tanggal": "12-22", "judul": "Selamat Hari Ibu", "pesan": "Terima kasih untuk setiap doa…", "ikon": "💐" },
   { "tanggal": "08-17", "judul": "Dirgahayu Republik Indonesia", "ikon": "🇮🇩" },
-  { "tanggal": "2027-03-10", "sampai": "2027-03-11", "judul": "Selamat Hari Raya Idulfitri", "pesan": "Mohon maaf lahir dan batin." }
+  { "tanggal": "2027-03-10", "sampai": "2027-03-11", "judul": "Selamat Idulfitri", "pesan": "Mohon maaf lahir dan batin." }
 ]
 ```
 
