@@ -80,13 +80,27 @@ const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
   textNodeName: '#text',
-  processEntities: true,
+  // Feed Blogger/WordPress berisi ribuan entitas HTML (&lt; &amp; …), jadi batas bawaan 1000 dinaikkan.
+  // Serangan "entity bomb" dicegah dengan membuang DOCTYPE sebelum parsing (lihat parseFeed).
+  processEntities: { enabled: true, maxTotalExpansions: 5_000_000, maxExpandedLength: 50_000_000 },
   htmlEntities: true,
   trimValues: true,
   parseTagValue: false,
 });
 
-async function fetchText(url) {
+async function fetchText(url, attempt = 1) {
+  try {
+    return await fetchOnce(url);
+  } catch (err) {
+    if (attempt < 2 && !/^HTTP 4/.test(err.message)) {
+      await new Promise((r) => setTimeout(r, 3000));
+      return fetchText(url, attempt + 1);
+    }
+    throw err;
+  }
+}
+
+async function fetchOnce(url) {
   const res = await fetch(url, {
     headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5' },
     redirect: 'follow',
@@ -135,7 +149,7 @@ function atomLink(links) {
 }
 
 function parseFeed(xml, member) {
-  const doc = parser.parse(xml);
+  const doc = parser.parse(xml.replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?\s*>/gi, ''));
   let items = []; let channelImage = ''; let base = member.url;
   if (doc.rss?.channel) {
     const ch = arr(doc.rss.channel)[0];
@@ -258,7 +272,8 @@ const status = await pool(members, CONCURRENCY, async (m) => {
   } catch (err) {
     const old = prevBySlug.get(m.slug) || [];
     m.posts = old;
-    const msg = err?.name === 'TimeoutError' ? 'waktu habis' : (err?.message || String(err));
+    const cause = err?.cause?.code || err?.cause?.message;
+    const msg = err?.name === 'TimeoutError' ? 'waktu habis' : `${err?.message || err}${cause ? ` (${cause})` : ''}`;
     console.warn(`  ✗ ${m.nama}: ${msg}${old.length ? ` — memakai ${old.length} tulisan dari data sebelumnya` : ''}`);
     return { slug: m.slug, ok: false, error: msg, count: old.length };
   }
