@@ -222,6 +222,7 @@ main { flex: 1; }
 .ucapan { background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 22%, var(--surface)), color-mix(in srgb, #e86a8a 16%, var(--surface))); border-bottom: 1px solid var(--brand-soft); }
 .ucapan-inner { display: flex; align-items: center; gap: 18px; padding: 20px 0; }
 .ucapan-ikon { font-size: 2.6rem; line-height: 1; flex: none; }
+.ucapan-ikon img { width: 1.8em; height: 1.8em; display: block; }
 .ucapan p { margin: 0; flex: 1; font-size: 1.1rem; line-height: 1.55; }
 .ucapan-judul { display: block; font: 700 1.6rem/1.25 var(--serif); color: var(--brand-dark); margin-bottom: 4px; text-shadow: 0 2px 3px color-mix(in srgb, var(--brand-dark) 45%, transparent), 0 3px 10px color-mix(in srgb, var(--brand-dark) 30%, transparent); }
 .ucapan p > span { font-weight: 700; }

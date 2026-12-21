@@ -73,7 +73,7 @@ Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalny
 
 ```json
 [
-  { "tanggal": "12-22", "judul": "Selamat Hari Ibu", "pesan": "Terima kasih untuk setiap doa…", "ikon": "💐" },
+  { "tanggal": "12-22", "judul": "Selamat Hari Ibu", "pesan": "Terima kasih untuk setiap doa…", "ikon": "/assets/ikon/ibu.svg" },
   { "tanggal": "08-17", "judul": "Dirgahayu Republik Indonesia", "ikon": "🇮🇩" },
   { "tanggal": "2027-03-10", "sampai": "2027-03-11", "judul": "Selamat Idulfitri", "pesan": "Mohon maaf lahir dan batin." }
 ]
@@ -85,7 +85,7 @@ Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalny
 | `sampai` | Opsional, tanggal terakhir bila ucapan tampil beberapa hari |
 | `judul` | Teks tebal di depan |
 | `pesan` | Opsional, kalimat lanjutan |
-| `ikon` | Opsional, emoji di kiri |
+| `ikon` | Opsional, emoji di kiri, atau gambar di situs ini seperti `/assets/ikon/ibu.svg` (simpan di folder `assets/ikon/`) |
 | `tautan` | Opsional, alamat untuk tautan "Baca selengkapnya" |
 
 Situs dibangun ulang setiap jam, jadi ucapan muncul paling lambat sekitar pukul 00.10 WIB, dan disembunyikan otomatis begitu tanggalnya lewat. Untuk mencoba tampilannya sebelum tanggalnya: `TODAY=2026-12-22 npm run build`.
