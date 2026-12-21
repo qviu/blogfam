@@ -313,19 +313,21 @@ function ucapanRange(x, year) {
   if (sampai < mulai) sampai = `${Number(year) + 1}${sampai.slice(4)}`; // mis. 12-31 s.d. 01-01
   return { mulai, sampai };
 }
-const ucapan = (() => {
+// Semua ucapan yang berlaku hari ini (bisa lebih dari satu, mis. Natal dan Saraswati)
+const ucapanHariIni = (() => {
   const year = TODAY.slice(0, 4);
+  const found = [];
   for (const x of ucapanList) {
     if (!x?.tanggal || !x?.judul) continue;
     // Rentang yang melewati tahun baru: cek juga rentang yang dimulai tahun lalu
     for (const y of [year, String(Number(year) - 1)]) {
       const r = ucapanRange(x, y);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(r.mulai) && TODAY >= r.mulai && TODAY <= r.sampai) return { ...x, ...r };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.mulai) && TODAY >= r.mulai && TODAY <= r.sampai) { found.push({ ...x, ...r }); break; }
     }
   }
-  return null;
+  return found;
 })();
-if (ucapan) console.log(`Ucapan hari ini (${TODAY}): ${ucapan.judul}`);
+for (const x of ucapanHariIni) console.log(`Ucapan hari ini (${TODAY}): ${x.judul}`);
 
 // Gabungkan dengan arsip lama (data/arsip.json, hasil impor dari WordPress)
 const arsipFile = path.join(ROOT, 'data', 'arsip.json');
@@ -495,13 +497,13 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
     </nav>
   </div>
 </header>
-${ucapan ? `<aside class="ucapan" data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
+${ucapanHariIni.map((ucapan) => `<aside class="ucapan" data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
   <div class="wrap ucapan-inner">
     ${ucapan.ikon ? `<span class="ucapan-ikon" aria-hidden="true">${esc(ucapan.ikon)}</span>` : ''}
     <p><strong class="ucapan-judul">${esc(ucapan.judul)}</strong>${ucapan.pesan ? ` <span>${esc(ucapan.pesan)}</span>` : ''}${ucapan.tautan ? ` <a href="${esc(ucapan.tautan)}">Baca selengkapnya</a>` : ''}</p>
     <button type="button" class="ucapan-tutup" aria-label="Tutup ucapan">×</button>
   </div>
-</aside>` : ''}
+</aside>`).join('\n')}
 <main id="isi">
 ${body}
 </main>

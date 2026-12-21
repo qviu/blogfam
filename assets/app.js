@@ -2,17 +2,19 @@
   const BASE = document.body.dataset.base || '';
 
   // Ucapan terjadwal: sembunyikan bila tanggal (WIB) sudah lewat atau sudah ditutup pengunjung
-  const uc = document.querySelector('.ucapan');
-  if (uc) {
+  document.querySelectorAll('.ucapan').forEach((uc) => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: uc.dataset.tz || 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     let closed = false;
-    try { closed = localStorage.getItem('ucapan-tutup') === uc.dataset.id; } catch {}
+    try { closed = (localStorage.getItem('ucapan-tutup') || '').split('|').includes(uc.dataset.id); } catch {}
     if (closed || today < uc.dataset.mulai || today > uc.dataset.sampai) uc.remove();
     else uc.querySelector('.ucapan-tutup')?.addEventListener('click', () => {
-      try { localStorage.setItem('ucapan-tutup', uc.dataset.id); } catch {}
+      try {
+        const list = (localStorage.getItem('ucapan-tutup') || '').split('|').filter(Boolean).slice(-20);
+        localStorage.setItem('ucapan-tutup', [...list, uc.dataset.id].join('|'));
+      } catch {}
       uc.remove();
     });
-  }
+  });
 
   // Menu ponsel
   const toggle = document.querySelector('.nav-toggle');

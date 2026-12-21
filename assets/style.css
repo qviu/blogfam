@@ -206,6 +206,7 @@ main { flex: 1; }
 .child-list a:hover { border-color: var(--brand-soft); }
 
 /* Ucapan terjadwal */
+.ucapan + .ucapan { border-top: 0; }
 .ucapan { background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 22%, var(--surface)), color-mix(in srgb, #e86a8a 16%, var(--surface))); border-bottom: 1px solid var(--brand-soft); }
 .ucapan-inner { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
 .ucapan-ikon { font-size: 1.8rem; line-height: 1; flex: none; }

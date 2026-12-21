@@ -69,7 +69,7 @@ Penanda yang bisa dipakai: `{{base}}` (awal alamat situs, pakai untuk tautan int
 
 ## Ucapan terjadwal (`data/ucapan.json`)
 
-Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalnya (waktu WIB). Pengunjung bisa menutupnya dengan tombol ×.
+Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalnya (waktu WIB). Pengunjung bisa menutupnya dengan tombol ×. Jika ada beberapa ucapan pada tanggal yang sama (misalnya Natal dan Saraswati pada 25 Desember 2027), semuanya tampil berurutan.
 
 ```json
 [
