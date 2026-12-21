@@ -28,6 +28,22 @@
   };
   refreshTimes();
 
+  // Foto penulis yang gagal dimuat atau terlalu kecil (akan tampak pecah) diganti inisial
+  const fixAvatar = (img) => {
+    const need = img.width * (window.devicePixelRatio || 1);
+    const bad = !img.naturalWidth || img.naturalWidth < Math.min(need, 96) * 0.75;
+    if (!bad || !img.dataset.initials) return;
+    const s = document.createElement('span');
+    s.className = 'avatar avatar-i';
+    s.textContent = img.dataset.initials;
+    s.style.cssText = `--h:${img.dataset.h};width:${img.width}px;height:${img.height}px`;
+    img.replaceWith(s);
+  };
+  const watchAvatars = (root = document) => root.querySelectorAll('img.avatar').forEach((img) => {
+    if (img.complete) fixAvatar(img); else { img.addEventListener('load', () => fixAvatar(img)); img.addEventListener('error', () => fixAvatar(img)); }
+  });
+  watchAvatars();
+
   // Gambar lama yang belum tersedia disembunyikan
   document.querySelectorAll('.prose img').forEach((img) => {
     const hide = () => { img.style.display = 'none'; };
@@ -61,10 +77,11 @@
   const av = (m) => m.avatar
     ? `<img class="avatar" src="${esc(m.avatar)}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">`
     : `<span class="avatar avatar-i" style="--h:${hue(m.nama)};width:28px;height:28px">${esc(ini(m.nama))}</span>`;
+  const avImg = (m) => m.avatar ? av(m).replace('<img ', `<img data-initials="${esc(ini(m.nama))}" data-h="${hue(m.nama)}" `) : av(m);
   const card = (p) => `<article class="card${p.image ? ' has-img' : ''}">
     ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
     <div class="card-body">
-      ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${av(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(p.m.blog)}</small></span></a>` : ''}
+      ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${avImg(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(p.m.blog)}</small></span></a>` : ''}
       <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${bf(esc(p.title))}</a></h2>
       ${p.excerpt ? `<p class="excerpt">${bf(esc(p.excerpt))}</p>` : ''}
       <div class="meta">${p.date ? `<time datetime="${p.date}">${fmt.format(new Date(p.date))}</time>` : ''}</div>
@@ -77,6 +94,7 @@
     const hits = data.filter((p) => terms.every((t) => p.hay.includes(t))).slice(0, 60);
     results.innerHTML = hits.length ? hits.map(card).join('') : `<div class="empty no-result"><p>Tidak ada tulisan yang cocok dengan “${esc(q.value)}”.</p></div>`;
     refreshTimes(results);
+    watchAvatars(results);
     results.hidden = false; listing.hidden = true;
   };
   let t;

@@ -169,7 +169,9 @@ function parseFeed(xml, member) {
   } else if (doc.feed) {
     const f = doc.feed;
     base = safeUrl(atomLink(f.link), member.url) || member.url;
-    channelImage = safeUrl(text(f.logo) || text(f.icon), base);
+    // Blogger: foto profil penulis (gd:image) lebih cocok daripada logo feed
+    const gd = arr(f.author)[0]?.['gd:image']?.['@_src'];
+    channelImage = safeUrl(gd, base) || safeUrl(text(f.logo) || text(f.icon), base);
     items = arr(f.entry).map((it) => {
       const html = text(it.content) || text(it.summary);
       return {
@@ -214,7 +216,7 @@ function parseFeed(xml, member) {
     });
   }
   posts.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  return { posts: posts.slice(0, config.maxPostsPerMember || 30), channelImage };
+  return { posts: posts.slice(0, config.maxPostsPerMember || 30), channelImage: avatarUrl(channelImage) };
 }
 
 async function loadPrevious() {
@@ -266,6 +268,7 @@ const status = await pool(members, CONCURRENCY, async (m) => {
     const xml = await fetchText(m.feed);
     const { posts, channelImage } = parseFeed(xml, m);
     if (!m.avatar && channelImage) m.avatar = channelImage;
+    if (m.avatar) console.log(`    foto: ${m.avatar}`);
     m.posts = posts;
     console.log(`  ✓ ${m.nama}: ${posts.length} tulisan (${Date.now() - t0} ms)`);
     return { slug: m.slug, ok: true, count: posts.length };
@@ -300,9 +303,21 @@ const u = (p = '/') => `${BASE}${p}`;
 const abs = (p = '/') => `${SITE_URL}${BASE}${p}`;
 const ASSET_V = NOW.getTime().toString(36);
 
+// Ikon feed sering kecil (WordPress 32×32, Blogger s113). Minta versi besar,
+// dan buang gambar bawaan Blogger yang kosong.
+function avatarUrl(url) {
+  if (!url) return '';
+  if (/blogblog\.com\/img\/|\/blank\.gif|b16-rounded|\/icon18_/i.test(url)) return '';
+  return url
+    .replace(/-(32|50|64|100|150)x\1(\.\w+)(\?.*)?$/i, '-192x192$2$3')          // ikon situs WordPress
+    .replace(/\/s\d{2,3}(-c)?\//, '/s240-c/').replace(/=s\d{2,3}(-c)?$/, '=s240-c') // Blogger
+    .replace(/([?&])(s|w|size)=\d{2,3}\b/, '$1$2=240');                            // Gravatar dll.
+}
+
 function avatar(m, size = 40) {
   if (m.avatar) {
-    return `<img class="avatar" src="${esc(m.avatar)}" alt="" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar avatar-i',textContent:'${esc(initials(m.nama))}',style:'--h:${hue(m.nama)};width:${size}px;height:${size}px'}))">`;
+    // Jika gambar gagal dimuat atau ternyata terlalu kecil (pecah), app.js menggantinya dengan inisial
+    return `<img class="avatar" src="${esc(m.avatar)}" alt="" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" data-initials="${esc(initials(m.nama))}" data-h="${hue(m.nama)}">`;
   }
   return `<span class="avatar avatar-i" style="--h:${hue(m.nama)};width:${size}px;height:${size}px" aria-hidden="true">${esc(initials(m.nama))}</span>`;
 }
