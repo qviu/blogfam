@@ -67,6 +67,29 @@ Buat berkas HTML di `content/`. Jalur berkas menjadi alamat halaman: `content/bu
 
 Penanda yang bisa dipakai: `{{base}}` (awal alamat situs, pakai untuk tautan internal), `{{title}}`, `{{members}}`, `{{posts}}`, `{{joinUrl}}`.
 
+## Ucapan terjadwal (`data/ucapan.json`)
+
+Ucapan tampil sebagai pita di bawah menu, di semua halaman, hanya pada tanggalnya (waktu WIB). Pengunjung bisa menutupnya dengan tombol ×.
+
+```json
+[
+  { "tanggal": "12-22", "judul": "Selamat Hari Ibu", "pesan": "Terima kasih untuk setiap doa…", "ikon": "💐" },
+  { "tanggal": "08-17", "judul": "Dirgahayu Republik Indonesia", "ikon": "🇮🇩" },
+  { "tanggal": "2027-03-10", "sampai": "2027-03-11", "judul": "Selamat Hari Raya Idulfitri", "pesan": "Mohon maaf lahir dan batin." }
+]
+```
+
+| Kolom | Arti |
+|---|---|
+| `tanggal` | `BB-HH` untuk setiap tahun (mis. `12-22`), atau `TTTT-BB-HH` untuk sekali saja (hari raya yang tanggalnya berubah tiap tahun) |
+| `sampai` | Opsional, tanggal terakhir bila ucapan tampil beberapa hari |
+| `judul` | Teks tebal di depan |
+| `pesan` | Opsional, kalimat lanjutan |
+| `ikon` | Opsional, emoji di kiri |
+| `tautan` | Opsional, alamat untuk tautan "Baca selengkapnya" |
+
+Situs dibangun ulang setiap jam, jadi ucapan muncul paling lambat sekitar pukul 00.10 WIB, dan disembunyikan otomatis begitu tanggalnya lewat. Untuk mencoba tampilannya sebelum tanggalnya: `TODAY=2026-12-22 npm run build`.
+
 ## Pengaturan (`config.json`)
 
 | Kunci | Arti |

@@ -300,6 +300,33 @@ const status = await pool(members, CONCURRENCY, async (m) => {
   }
 });
 
+// ---------- ucapan terjadwal (data/ucapan.json) ----------
+// "tanggal": "MM-DD" (setiap tahun) atau "YYYY-MM-DD" (sekali), opsional "sampai" untuk beberapa hari.
+const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const TODAY = process.env.TODAY || ymd(NOW); // TODAY=2026-12-22 untuk mencoba
+const ucapanFile = path.join(ROOT, 'data', 'ucapan.json');
+const ucapanList = existsSync(ucapanFile) ? JSON.parse(await readFile(ucapanFile, 'utf8')) : [];
+function ucapanRange(x, year) {
+  const full = (t) => (/^\d{2}-\d{2}$/.test(t) ? `${year}-${t}` : t);
+  const mulai = full(String(x.tanggal || ''));
+  let sampai = full(String(x.sampai || x.tanggal || ''));
+  if (sampai < mulai) sampai = `${Number(year) + 1}${sampai.slice(4)}`; // mis. 12-31 s.d. 01-01
+  return { mulai, sampai };
+}
+const ucapan = (() => {
+  const year = TODAY.slice(0, 4);
+  for (const x of ucapanList) {
+    if (!x?.tanggal || !x?.judul) continue;
+    // Rentang yang melewati tahun baru: cek juga rentang yang dimulai tahun lalu
+    for (const y of [year, String(Number(year) - 1)]) {
+      const r = ucapanRange(x, y);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.mulai) && TODAY >= r.mulai && TODAY <= r.sampai) return { ...x, ...r };
+    }
+  }
+  return null;
+})();
+if (ucapan) console.log(`Ucapan hari ini (${TODAY}): ${ucapan.judul}`);
+
 // Gabungkan dengan arsip lama (data/arsip.json, hasil impor dari WordPress)
 const arsipFile = path.join(ROOT, 'data', 'arsip.json');
 const arsip = existsSync(arsipFile) ? JSON.parse(await readFile(arsipFile, 'utf8')) : [];
@@ -468,6 +495,13 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
     </nav>
   </div>
 </header>
+${ucapan ? `<aside class="ucapan" data-mulai="${esc(ucapan.mulai)}" data-sampai="${esc(ucapan.sampai)}" data-tz="${esc(TZ)}" data-id="${esc(`${ucapan.mulai}-${ucapan.judul}`)}" aria-label="Ucapan">
+  <div class="wrap ucapan-inner">
+    ${ucapan.ikon ? `<span class="ucapan-ikon" aria-hidden="true">${esc(ucapan.ikon)}</span>` : ''}
+    <p><strong class="ucapan-judul">${esc(ucapan.judul)}</strong>${ucapan.pesan ? ` <span>${esc(ucapan.pesan)}</span>` : ''}${ucapan.tautan ? ` <a href="${esc(ucapan.tautan)}">Baca selengkapnya</a>` : ''}</p>
+    <button type="button" class="ucapan-tutup" aria-label="Tutup ucapan">×</button>
+  </div>
+</aside>` : ''}
 <main id="isi">
 ${body}
 </main>
