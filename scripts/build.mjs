@@ -162,6 +162,25 @@ function atomLink(links) {
   return typeof any === 'string' ? any : any?.['@_href'];
 }
 
+// Tulisan dari HTML halaman Blogger (dipakai bila feed blog dimatikan pemiliknya)
+function parseBloggerHtml(html) {
+  return html.split(/<div class=['"]post-outer['"]>/).slice(1).map((b) => {
+    const a = b.match(/<h3[^>]*post-title[^>]*>\s*<a href=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/i);
+    const link = a?.[1] || b.match(/class=['"]timestamp-link['"][^>]*href=['"]([^'"]+)/)?.[1] || '';
+    const i = b.search(/class=['"]post-body/);
+    const j = b.search(/<div class=['"]post-footer/);
+    const body = i >= 0 ? b.slice(b.indexOf('>', i) + 1, j > i ? j : undefined) : '';
+    return {
+      title: decode(a?.[2] || ''),
+      link: decode(link),
+      date: b.match(/class=['"]published['"][^>]*title=['"]([^'"]+)/)?.[1] || '',
+      html: body, summary: '',
+      categories: [...b.matchAll(/rel=['"]tag['"][^>]*>([^<]+)</g)].map((m) => decode(m[1])),
+      image: firstImg(body),
+    };
+  });
+}
+
 function parseFeed(xml, member) {
   const doc = parser.parse(xml.replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?\s*>/gi, ''));
   let items = []; let channelImage = ''; let base = member.url;
@@ -204,6 +223,9 @@ function parseFeed(xml, member) {
       html: text(it['content:encoded']) || text(it.description), summary: text(it.description),
       categories: arr(it['dc:subject']).map(text), image: firstImg(text(it['content:encoded']) || text(it.description), base),
     }));
+  } else if (/class=['"]post hentry/.test(xml)) {
+    // Halaman Blogger yang feed-nya dimatikan: ambil tulisan langsung dari HTML halaman depan
+    items = parseBloggerHtml(xml);
   } else {
     const t = xml.match(/<title[^>]*>([^<]{1,80})/i)?.[1]?.trim();
     throw new Error(`Format feed tidak dikenali (bukan RSS/Atom)${t ? `, server mengirim halaman "${t}"` : ''}`);
@@ -283,7 +305,14 @@ if (previous?.posts) for (const p of previous.posts) {
 const status = await pool(members, CONCURRENCY, async (m) => {
   const t0 = Date.now();
   try {
-    const xml = await fetchText(m.feed);
+    let xml;
+    try { xml = await fetchText(m.feed); } catch (err) {
+      // Feed tidak ada (mis. feed Blogger dimatikan): coba baca halaman depan blog
+      if (!/^HTTP (404|410)/.test(err.message) || !m.url) throw err;
+      xml = await fetchText(m.url);
+      if (!/class=['"]post hentry/.test(xml)) throw err;
+      console.log(`    feed ${err.message}, tulisan diambil dari halaman ${m.url}`);
+    }
     const { posts, channelImage } = parseFeed(xml, m);
     if (!m.avatar && channelImage) m.avatar = channelImage;
     if (m.avatar) console.log(`    foto: ${m.avatar}`);
