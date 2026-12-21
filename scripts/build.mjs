@@ -195,7 +195,8 @@ function parseFeed(xml, member) {
       categories: arr(it['dc:subject']).map(text), image: firstImg(text(it['content:encoded']) || text(it.description), base),
     }));
   } else {
-    throw new Error('Format feed tidak dikenali (bukan RSS/Atom)');
+    const t = xml.match(/<title[^>]*>([^<]{1,80})/i)?.[1]?.trim();
+    throw new Error(`Format feed tidak dikenali (bukan RSS/Atom)${t ? `, server mengirim halaman "${t}"` : ''}`);
   }
 
   const maxAge = Number(config.maxPostAgeDays) || 0;
