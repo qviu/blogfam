@@ -17,6 +17,12 @@
     });
   });
 
+  // Tinggi header (termasuk ucapan yang menempel) untuk kolom samping dan lompatan ke tautan #
+  const header = document.querySelector('.site-header');
+  const setHeaderH = () => header && document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  setHeaderH();
+  if (header && 'ResizeObserver' in window) new ResizeObserver(setHeaderH).observe(header);
+
   // Menu ponsel
   // Tombol tema terang/gelap (pilihan disimpan di perangkat)
   const temaBtn = document.querySelector('.tema-toggle');

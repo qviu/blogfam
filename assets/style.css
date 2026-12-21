@@ -27,7 +27,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h, 68px) + 12px); }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); }
 img { max-width: 100%; display: block; }
 a { color: var(--primary); text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -114,7 +114,7 @@ code { font-size: .9em; background: var(--soft); padding: .1em .4em; border-radi
 .profile .avatar-i { font-size: 2rem; }
 
 /* Sidebar */
-.sidebar { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 88px; margin-top: 8px; }
+.sidebar { display: flex; flex-direction: column; gap: 20px; position: sticky; top: calc(var(--header-h, 68px) + 20px); margin-top: 8px; }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .box h3 { font: 700 1.1rem/1.2 var(--serif); margin: 0 0 12px; }
 .box p { margin: 0 0 14px; font-size: .92rem; }
@@ -219,6 +219,7 @@ main { flex: 1; }
 
 /* Ucapan terjadwal */
 .ucapan + .ucapan { border-top: 0; }
+.site-header .ucapan { border-top: 1px solid var(--line); border-bottom: 0; }
 .ucapan { background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 22%, var(--surface)), color-mix(in srgb, #e86a8a 16%, var(--surface))); border-bottom: 1px solid var(--brand-soft); }
 .ucapan-inner { display: flex; align-items: center; gap: 18px; padding: 20px 0; }
 .ucapan-ikon { font-size: 2.6rem; line-height: 1; flex: none; }
