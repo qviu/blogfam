@@ -284,56 +284,79 @@ async function pool(list, n, fn) {
 
 // ---------- data anggota ----------
 const seen = new Set();
-const members = membersRaw.filter((m) => m && m.feed).map((m) => {
+// Satu anggota boleh punya beberapa blog: isi "blogs": [{ "blog", "url", "feed" }, …].
+// Bentuk lama (blog/url/feed langsung di anggota) tetap didukung sebagai satu blog.
+const hostOf = (url) => { try { return new URL(url).host.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
+const members = membersRaw.filter((m) => m && (m.feed || arr(m.blogs).some((b) => b?.feed))).map((m) => {
   const nama = String(m.nama || m.name || 'Anggota').trim();
   let slug = slugify(m.slug || nama); let k = 2;
   while (seen.has(slug)) slug = `${slugify(m.slug || nama)}-${k++}`;
   seen.add(slug);
+  const blogs = (arr(m.blogs).length ? arr(m.blogs) : [m]).map((b) => ({
+    blog: String(b?.blog || '').trim() || nama,
+    url: safeUrl(b?.url) || safeUrl(b?.feed),
+    feed: safeUrl(b?.feed),
+  })).filter((b) => b.feed).map((b) => ({ ...b, host: hostOf(b.url) }));
   return {
-    slug, nama,
-    blog: String(m.blog || '').trim() || nama,
-    url: safeUrl(m.url) || safeUrl(m.feed),
-    feed: safeUrl(m.feed),
+    slug, nama, blogs,
+    // Blog pertama dianggap blog utama
+    blog: blogs[0]?.blog || nama,
+    url: blogs[0]?.url || '',
+    feed: blogs[0]?.feed || '',
     // Foto bisa berupa URL lengkap atau berkas di situs ini, mis. "/assets/anggota/nama.jpg"
     avatar: /^\/[^/]/.test(m.avatar || '') ? `${BASE}${m.avatar}` : safeUrl(m.avatar),
     bio: String(m.bio || '').trim(),
     // Slug lama yang dialihkan ke profil ini (mis. setelah dua blog digabung)
     alias: arr(m.alias).map((x) => slugify(x)).filter(Boolean),
   };
-}).filter((m) => m.feed);
+}).filter((m) => m.blogs.length);
 
-console.log(`Mengambil ${members.length} feed…`);
+// Slug lama (alias) menunjuk ke anggota barunya, mis. "bluepacker" -> "salmanbiroe"
+const aliasOf = new Map(members.flatMap((m) => m.alias.map((a) => [a, m.slug])));
+const memberOfSlug = (slug) => aliasOf.get(slug) || slug;
+// Blog mana di antara blog anggota yang memuat tulisan ini (dicocokkan lewat domain)
+function blogOf(m, p) {
+  if (!m) return null;
+  const h = hostOf(p?.link);
+  return m.blogs.find((b) => b.host && (h === b.host || h.endsWith(`.${b.host}`))) || m.blogs[0];
+}
+
+const feedTasks = members.flatMap((m) => m.blogs.map((b) => ({ m, b })));
+console.log(`Mengambil ${feedTasks.length} feed dari ${members.length} anggota…`);
 const previous = await loadPrevious();
 const prevBySlug = new Map();
 if (previous?.posts) for (const p of previous.posts) {
-  if (!prevBySlug.has(p.member)) prevBySlug.set(p.member, []);
-  prevBySlug.get(p.member).push(p);
+  const slug = memberOfSlug(p.member);
+  if (!prevBySlug.has(slug)) prevBySlug.set(slug, []);
+  prevBySlug.get(slug).push({ ...p, member: slug });
 }
 
-const status = await pool(members, CONCURRENCY, async (m) => {
+const status = await pool(feedTasks, CONCURRENCY, async ({ m, b }) => {
   const t0 = Date.now();
+  const label = m.blogs.length > 1 ? `${m.nama} (${b.blog})` : m.nama;
+  m.posts ||= [];
   try {
     let xml;
-    try { xml = await fetchText(m.feed); } catch (err) {
+    try { xml = await fetchText(b.feed); } catch (err) {
       // Feed tidak ada (mis. feed Blogger dimatikan): coba baca halaman depan blog
-      if (!/^HTTP (404|410)/.test(err.message) || !m.url) throw err;
-      xml = await fetchText(m.url);
+      if (!/^HTTP (404|410)/.test(err.message) || !b.url) throw err;
+      xml = await fetchText(b.url);
       if (!/class=['"]post hentry/.test(xml)) throw err;
-      console.log(`    feed ${err.message}, tulisan diambil dari halaman ${m.url}`);
+      console.log(`    feed ${err.message}, tulisan diambil dari halaman ${b.url}`);
     }
-    const { posts, channelImage } = parseFeed(xml, m);
-    if (!m.avatar && channelImage) m.avatar = channelImage;
-    if (m.avatar) console.log(`    foto: ${m.avatar}`);
-    m.posts = posts;
-    console.log(`  ✓ ${m.nama}: ${posts.length} tulisan (${Date.now() - t0} ms)`);
-    return { slug: m.slug, ok: true, count: posts.length };
+    const { posts, channelImage } = parseFeed(xml, { ...m, url: b.url });
+    if (!m.avatar && channelImage && b === m.blogs[0]) m.avatar = channelImage;
+    if (m.avatar && b === m.blogs[0]) console.log(`    foto: ${m.avatar}`);
+    m.posts.push(...posts);
+    console.log(`  ✓ ${label}: ${posts.length} tulisan (${Date.now() - t0} ms)`);
+    return { slug: m.slug, blog: b.blog, ok: true, count: posts.length };
   } catch (err) {
-    const old = prevBySlug.get(m.slug) || [];
-    m.posts = old;
+    const old = (prevBySlug.get(m.slug) || []).filter((p) => blogOf(m, p) === b);
+    m.posts.push(...old);
     const cause = err?.cause?.code || err?.cause?.message;
     const msg = err?.name === 'TimeoutError' ? 'waktu habis' : `${err?.message || err}${cause ? ` (${cause})` : ''}`;
-    console.warn(`  ✗ ${m.nama}: ${msg}${old.length ? ` — memakai ${old.length} tulisan dari data sebelumnya` : ''}`);
-    return { slug: m.slug, ok: false, error: msg, count: old.length };
+    console.warn(`  ✗ ${label}: ${msg}${old.length ? ` — memakai ${old.length} tulisan dari data sebelumnya` : ''}`);
+    return { slug: m.slug, blog: b.blog, ok: false, error: msg, count: old.length };
   }
 });
 
@@ -382,7 +405,8 @@ const titleKey = (p) => `${p.member}|${String(p.title).toLowerCase().normalize('
 const seenTitles = new Set();
 for (const m of members) for (const p of m.posts) { const k = linkKey(p.link); if (!byId.has(k)) { byId.set(k, p); seenTitles.add(titleKey(p)); } }
 const memberSlugs = new Set(members.map((m) => m.slug));
-for (const p of arsip) {
+for (const a of arsip) {
+  const p = { ...a, member: memberOfSlug(a.member) };
   const k = linkKey(p.link);
   if (byId.has(k) || !memberSlugs.has(p.member) || seenTitles.has(titleKey(p))) continue;
   byId.set(k, p);
@@ -430,7 +454,8 @@ function card(p, { showAuthor = true } = {}) {
   return `<article class="card${p.image ? ' has-img' : ''}">
   ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
   <div class="card-body">
-    ${showAuthor && m ? `<a class="byline" href="${u(`/anggota/${m.slug}/`)}">${avatar(m, 28)}<span><strong>${esc(m.nama)}</strong><small>${esc(m.blog)}</small></span></a>` : ''}
+    ${showAuthor && m ? `<a class="byline" href="${u(`/anggota/${m.slug}/`)}">${avatar(m, 28)}<span><strong>${esc(m.nama)}</strong><small>${esc(blogOf(m, p)?.blog || m.blog)}</small></span></a>` : ''}
+    ${!showAuthor && m?.blogs.length > 1 ? `<p class="card-blog">${esc(blogOf(m, p)?.blog || '')}</p>` : ''}
     <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a></h2>
     ${p.excerpt ? `<p class="excerpt">${esc(p.excerpt)}</p>` : ''}
     <div class="meta">${timeTag(p.date)}${p.tags?.length ? `<span class="tags">${p.tags.slice(0, 2).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</span>` : ''}</div>
@@ -687,9 +712,9 @@ await writePage('anggota/index.html', layout({
 <div class="wrap">
   <div class="toolbar"><label class="search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><input type="search" id="qm" placeholder="Cari nama anggota atau blog…" autocomplete="off" aria-label="Cari anggota"></label></div>
   <div class="members">
-  ${sortedMembers.map((m) => `<a class="member" href="${u(`/anggota/${m.slug}/`)}" data-search="${esc(`${m.nama} ${m.blog} ${m.url}`.toLowerCase())}">
+  ${sortedMembers.map((m) => `<a class="member" href="${u(`/anggota/${m.slug}/`)}" data-search="${esc(`${m.nama} ${m.blogs.map((b) => `${b.blog} ${b.url}`).join(' ')}`.toLowerCase())}">
     ${avatar(m, 56)}
-    <span class="member-info"><strong>${esc(m.nama)}</strong><span>${esc(m.blog)}</span>
+    <span class="member-info"><strong>${esc(m.nama)}</strong><span>${esc(m.blogs.map((b) => b.blog).join(' · '))}</span>
     <small>${m.posts.length} tulisan${m.lastDate ? ` · terakhir ${timeTag(m.lastDate)}` : ''}</small></span>
   </a>`).join('\n')}
   </div>
@@ -698,8 +723,7 @@ await writePage('anggota/index.html', layout({
 
 // Halaman tiap anggota (dengan halaman berikutnya bila tulisannya banyak)
 for (const m of members) {
-  const st = status.find((s) => s.slug === m.slug);
-  let host = ''; try { host = new URL(m.url).host; } catch {}
+  const gagal = status.filter((s) => s.slug === m.slug && !s.ok);
   const mPages = Math.max(1, Math.ceil(m.posts.length / perPage));
   for (let page = 1; page <= mPages; page++) {
   const prefix = `/anggota/${m.slug}/`;
@@ -707,16 +731,18 @@ for (const m of members) {
   const slice = m.posts.slice((page - 1) * perPage, page * perPage);
   await writePage(`${pathName.slice(1)}index.html`, layout({
     title: page === 1 ? m.nama : `${m.nama} — halaman ${page}`, pathName, active: 'anggota',
-    description: m.bio || `Tulisan terbaru ${m.nama} di ${m.blog}.`,
+    description: m.bio || `Tulisan terbaru ${m.nama} di ${m.blogs.map((b) => b.blog).join(' dan ')}.`,
     body: `<section class="hero hero-sm profile"><div class="wrap profile-inner">
   ${avatar(m, 96)}
   <div>
     <p class="eyebrow"><a href="${u('/anggota/')}">← Semua anggota</a></p>
     <h1>${esc(m.nama)}</h1>
-    <p class="lead"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.blog)}</a>${host ? ` <span class="muted">· ${esc(host)}</span>` : ''}</p>
+    ${m.blogs.length === 1 ? `<p class="lead"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.blog)}</a>${m.blogs[0].host ? ` <span class="muted">· ${esc(m.blogs[0].host)}</span>` : ''}</p>` : ''}
     ${m.bio ? `<p>${esc(m.bio)}</p>` : ''}
-    <p class="profile-links"><a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Kunjungi blog</a> <a class="btn btn-ghost" href="${esc(m.feed)}" target="_blank" rel="noopener">Feed</a></p>
-    ${st && !st.ok ? `<p class="notice">Feed blog ini sedang tidak bisa diambil: ${esc(st.error)}.${m.posts.length ? ' Menampilkan data terakhir yang tersimpan.' : ''}</p>` : ''}
+    ${m.blogs.length === 1
+      ? `<p class="profile-links"><a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Kunjungi blog</a> <a class="btn btn-ghost" href="${esc(m.feed)}" target="_blank" rel="noopener">Feed</a></p>`
+      : `<ul class="blog-list">${m.blogs.map((b) => `<li><a class="blog-nama" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.blog)}</a>${b.host ? ` <span class="muted">· ${esc(b.host)}</span>` : ''} <a class="blog-feed" href="${esc(b.feed)}" target="_blank" rel="noopener">Feed</a></li>`).join('')}</ul>`}
+    ${gagal.map((st) => `<p class="notice">Feed ${m.blogs.length > 1 ? `${esc(st.blog)} ` : 'blog ini '}sedang tidak bisa diambil: ${esc(st.error)}.${st.count ? ' Menampilkan data terakhir yang tersimpan.' : ''}</p>`).join('')}
   </div>
 </div></section>
 <div class="wrap">
@@ -821,7 +847,7 @@ ${rssItems}
 // Data JSON (pencarian & cadangan untuk build berikutnya)
 await writeFile(path.join(OUT, 'posts.json'), JSON.stringify({
   updated: NOW.toISOString(),
-  members: members.map(({ slug, nama, blog, url, avatar: av }) => ({ slug, nama, blog, url, avatar: av })),
+  members: members.map(({ slug, nama, blog, url, avatar: av, blogs }) => ({ slug, nama, blog, url, avatar: av, blogs: blogs.map(({ blog: bl, url: bu, host }) => ({ blog: bl, url: bu, host })) })),
   posts: allPosts,
   status,
 }));

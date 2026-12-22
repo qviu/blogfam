@@ -105,6 +105,12 @@
 
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // "blogfam" huruf kecil, kecuali di awal kalimat ("Blogfam"); blogfam.com tetap huruf kecil
+  // Nama blog untuk tulisan (anggota bisa punya beberapa blog; dicocokkan lewat domain)
+  const blogNama = (p) => {
+    const blogs = p.m?.blogs || [];
+    let h = ''; try { h = new URL(p.link).host.replace(/^www\./, '').toLowerCase(); } catch {}
+    return (blogs.find((b) => b.host && (h === b.host || h.endsWith(`.${b.host}`))) || blogs[0] || p.m || {}).blog || '';
+  };
   const bf = (s) => s.replace(/\bblogfam\b/gi, (m, off, str) => {
     const kapital = /(^|[.!?…]["'”’)\]]*\s+)["'“‘(\[]*$/.test(str.slice(0, off).trimStart()) && !/^\.[a-z]/i.test(str.slice(off + m.length));
     return `<strong class="bf">${kapital ? 'Blogfam' : 'blogfam'}</strong>`;
@@ -126,7 +132,7 @@
   let data = null; let loading = null;
   const load = () => loading ||= fetch(`${BASE}/posts.json`).then((r) => r.json()).then((d) => {
     const members = new Map(d.members.map((m) => [m.slug, m]));
-    data = d.posts.map((p) => ({ ...p, m: members.get(p.member), hay: norm(`${p.title} ${p.excerpt} ${(p.tags || []).join(' ')} ${members.get(p.member)?.nama || ''} ${members.get(p.member)?.blog || ''}`) }));
+    data = d.posts.map((p) => ({ ...p, m: members.get(p.member), hay: norm(`${p.title} ${p.excerpt} ${(p.tags || []).join(' ')} ${members.get(p.member)?.nama || ''} ${(members.get(p.member)?.blogs || []).map((b) => b.blog).join(' ') || members.get(p.member)?.blog || ''}`) }));
   });
   const fmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
@@ -138,7 +144,7 @@
   const card = (p) => `<article class="card${p.image ? ' has-img' : ''}">
     ${p.image ? `<a class="thumb" href="${esc(p.link)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></a>` : ''}
     <div class="card-body">
-      ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${avImg(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(p.m.blog)}</small></span></a>` : ''}
+      ${p.m ? `<a class="byline" href="${BASE}/anggota/${p.m.slug}/">${avImg(p.m)}<span><strong>${esc(p.m.nama)}</strong><small>${esc(blogNama(p))}</small></span></a>` : ''}
       <h2 class="card-title"><a href="${esc(p.link)}" target="_blank" rel="noopener">${bf(esc(p.title))}</a></h2>
       ${p.excerpt ? `<p class="excerpt">${bf(esc(p.excerpt))}</p>` : ''}
       <div class="meta">${p.date ? `<time datetime="${p.date}">${fmt.format(new Date(p.date))}</time>` : ''}</div>

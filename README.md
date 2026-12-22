@@ -33,6 +33,22 @@ Edit `anggota.json`:
 
 Hanya `nama` dan `feed` yang wajib. `avatar` boleh berupa URL foto, atau berkas di situs ini, misalnya `/assets/anggota/michael.jpg` (simpan fotonya di folder `assets/anggota/`, ukuran persegi sekitar 256×256 piksel). `slug` menentukan alamat profil (`/anggota/<slug>/`) dan menghubungkan anggota dengan tulisan arsipnya, jadi jangan diubah untuk anggota lama. Jika seorang anggota pindah atau menggabungkan blog, isi `alias` dengan slug lama (misalnya `"alias": ["rane"]`) agar alamat profil lama dialihkan ke profil barunya. Jika `avatar` kosong, dipakai logo dari feed atau inisial nama. Commit perubahan, dan situs langsung dibangun ulang.
 
+Anggota yang punya beberapa blog memakai `blogs`. Blog pertama dianggap blog utama, dan tulisan dari semua blognya tampil di satu profil dengan nama blog di tiap kartu:
+
+```json
+{
+  "slug": "salmanbiroe",
+  "nama": "Salman Faris",
+  "blogs": [
+    { "blog": "salmanbiroe - Indonesian Lifestyle Blogger", "url": "https://www.salmanbiroe.com/", "feed": "https://www.salmanbiroe.com/feeds/posts/default" },
+    { "blog": "Bluepacker - Indonesian Travel Blogger", "url": "http://www.bluepackerid.com/", "feed": "http://www.bluepackerid.com/feeds/posts/default" }
+  ],
+  "alias": ["bluepacker"]
+}
+```
+
+Saat menggabungkan dua anggota menjadi satu, isi `alias` dengan slug anggota lama: profil lamanya dialihkan dan tulisan arsipnya ikut pindah.
+
 Alamat feed yang umum:
 
 - Blogger: `https://namablog.blogspot.com/feeds/posts/default` (jika pemilik blog mematikan feed di Setelan → Feed situs, tulisan diambil dari halaman depan blog, hanya tulisan yang tampil di sana)
