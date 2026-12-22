@@ -31,6 +31,18 @@
     box.querySelector('.today-empty').hidden = !!box.querySelector('li');
   });
 
+  // Tombol "Salin kode" (logo untuk blog anggota)
+  document.querySelectorAll('.btn-salin').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = document.querySelector(btn.dataset.salin);
+      if (!box) return;
+      try { await navigator.clipboard.writeText(box.value); } catch { box.select(); document.execCommand('copy'); }
+      const label = btn.textContent;
+      btn.textContent = 'Tersalin ✓';
+      setTimeout(() => { btn.textContent = label; }, 2000);
+    });
+  });
+
   // Menu ponsel
   // Tombol tema terang/gelap (pilihan disimpan di perangkat)
   const temaBtn = document.querySelector('.tema-toggle');

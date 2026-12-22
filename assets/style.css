@@ -136,6 +136,11 @@ code { font-size: .9em; background: var(--soft); padding: .1em .4em; border-radi
 .today-list small { color: var(--muted); font-size: .8rem; }
 .today-list small a { color: var(--primary); text-decoration: none; }
 .today-empty { margin: 0; }
+.lencana-preview { display: block; width: 100px; margin: 4px auto 12px; }
+.lencana-preview img { border-radius: 50%; }
+.lencana-kode { width: 100%; resize: vertical; font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 6px 0 10px; word-break: break-all; }
+.lencana-kode:focus { outline: 2px solid var(--brand); }
+.btn-salin { border: 0; cursor: pointer; font: inherit; }
 .more { font-size: .88rem; font-weight: 600; text-decoration: none; }
 .rss { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; color: var(--primary); }
 

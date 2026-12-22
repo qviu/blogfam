@@ -451,6 +451,11 @@ const activeMembers = [...members].filter((m) => m.lastDate).sort((a, b) => b.la
 // di browser, sehingga daftar tetap tepat walau halaman dibangun sebelum tengah malam.
 const tulisanTerkini = allPosts.filter((p) => p.date && NOW - new Date(p.date) < 2 * 864e5).slice(0, 30);
 
+// Kode logo untuk dipasang di blog anggota. Memakai alamat resmi (config.url, https) agar tidak diblokir
+// sebagai konten campuran di blog yang memakai https.
+const SITUS = String(config.url || `${SITE_URL}${BASE}`).replace(/\/+$/, '');
+const LENCANA = `<a href="${SITUS}/" title="${config.title}: ${config.tagline}"><img src="${SITUS}/assets/logo-144.png" alt="${config.title}" width="120" height="120" style="border:0"></a>`;
+
 function sidebar() {
   return `<aside class="sidebar">
   <section class="box box-hari-ini" data-tz="${esc(TZ)}">
@@ -479,6 +484,13 @@ function sidebar() {
     <h3>Ikuti</h3>
     <p class="muted">Langganan semua tulisan anggota lewat satu feed:</p>
     <a class="rss" href="${u('/feed.xml')}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.2 19.8a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4ZM4 10.1v2.9a7 7 0 0 1 7 7h2.9A9.9 9.9 0 0 0 4 10.1Zm0-5.8v2.9A12.8 12.8 0 0 1 16.8 20h2.9A15.7 15.7 0 0 0 4 4.3Z"/></svg>feed.xml</a>
+  </section>
+  <section class="box box-lencana">
+    <h3>Pasang logo di blog Anda</h3>
+    <a href="${esc(SITUS)}/" class="lencana-preview"><img src="${u('/assets/logo-144.png')}" alt="${esc(config.title)}" width="100" height="100"></a>
+    <p class="muted">Salin kode ini ke widget HTML di sidebar blog Anda:</p>
+    <textarea class="lencana-kode" readonly rows="4" aria-label="Kode logo ${esc(config.title)}">${esc(LENCANA)}</textarea>
+    <button type="button" class="btn btn-salin" data-salin=".lencana-kode">Salin kode</button>
   </section>
 </aside>`;
 }
