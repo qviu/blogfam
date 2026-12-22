@@ -23,6 +23,14 @@
   setHeaderH();
   if (header && 'ResizeObserver' in window) new ResizeObserver(setHeaderH).observe(header);
 
+  // Tulisan hari ini: tampilkan hanya yang bertanggal hari ini (WIB)
+  document.querySelectorAll('.box-hari-ini').forEach((box) => {
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: box.dataset.tz || 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const today = fmt.format(new Date());
+    box.querySelectorAll('li[data-date]').forEach((li) => { if (fmt.format(new Date(li.dataset.date)) !== today) li.remove(); });
+    box.querySelector('.today-empty').hidden = !!box.querySelector('li');
+  });
+
   // Menu ponsel
   // Tombol tema terang/gelap (pilihan disimpan di perangkat)
   const temaBtn = document.querySelector('.tema-toggle');

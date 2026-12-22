@@ -447,8 +447,22 @@ function pager(page, pages, prefix) {
 
 const activeMembers = [...members].filter((m) => m.lastDate).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
+// Kandidat "Tulisan hari ini": tulisan 2 hari terakhir. app.js menyaring yang bertanggal hari ini (WIB)
+// di browser, sehingga daftar tetap tepat walau halaman dibangun sebelum tengah malam.
+const tulisanTerkini = allPosts.filter((p) => p.date && NOW - new Date(p.date) < 2 * 864e5).slice(0, 30);
+
 function sidebar() {
   return `<aside class="sidebar">
+  <section class="box box-hari-ini" data-tz="${esc(TZ)}">
+    <h3>Tulisan hari ini</h3>
+    <ul class="today-list">
+      ${tulisanTerkini.map((p) => {
+        const m = memberBySlug.get(p.member);
+        return `<li data-date="${esc(p.date)}"><a href="${esc(p.link)}" target="_blank" rel="noopener"><strong>${esc(p.title)}</strong></a><small>${m ? `<a href="${u(`/anggota/${m.slug}/`)}">${esc(m.nama)}</a> · ` : ''}<span data-rel="${esc(p.date)}">${esc(fmtDateTime(new Date(p.date)))}</span></small></li>`;
+      }).join('')}
+    </ul>
+    <p class="muted today-empty"${tulisanTerkini.length ? ' hidden' : ''}>Belum ada tulisan hari ini.</p>
+  </section>
   <section class="box box-join">
     <h3>Punya blog?</h3>
     <p>Bergabunglah dengan keluarga ${esc(config.title)}. Tulisan terbaru Anda akan tampil otomatis di sini.</p>
