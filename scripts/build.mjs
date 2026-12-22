@@ -15,7 +15,15 @@ const membersRaw = JSON.parse(await readFile(path.join(ROOT, 'anggota.json'), 'u
 
 // BASE_PATH: "" untuk domain sendiri, "/nama-repo" untuk username.github.io/nama-repo
 const BASE = (process.env.BASE_PATH ?? '').replace(/\/+$/, '');
-const SITE_URL = (process.env.SITE_URL || config.url || '').replace(/\/+$/, '');
+// GitHub Pages kadang masih melaporkan http:// walau HTTPS sudah dipaksa; jika domainnya sama dengan
+// config.url yang https, pakai https agar tautan kanonik, RSS, dan sitemap tidak memakai http.
+const SITE_URL = (() => {
+  const env = (process.env.SITE_URL || '').replace(/\/+$/, '');
+  const conf = String(config.url || '').replace(/\/+$/, '');
+  if (!env) return conf;
+  if (env.startsWith('http://') && conf.startsWith('https://') && env.slice(7) === conf.slice(8)) return conf;
+  return env;
+})();
 const NOW = new Date();
 const TZ = config.timezone || 'Asia/Jakarta';
 const FETCH_TIMEOUT = 20000;
