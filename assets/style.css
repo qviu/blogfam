@@ -79,6 +79,8 @@ code { font-size: .9em; background: var(--soft); padding: .1em .4em; border-radi
 
 /* Layout */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; padding-bottom: 56px; }
+.layout-halaman { padding-top: 24px; }
+.layout-halaman .prose { padding-bottom: 0; }
 .toolbar { margin: 8px 0 20px; }
 .search { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; color: var(--muted); box-shadow: var(--shadow); }
 .search:focus-within { border-color: var(--primary); }

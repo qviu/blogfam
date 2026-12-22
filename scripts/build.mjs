@@ -528,7 +528,22 @@ function brandify(html) {
   }).join('');
 }
 
+// Kolom kanan (sidebar) tampil di setiap halaman, kecuali yang memakai sidebar: false (mis. Gabung).
+// Bagian hero tetap selebar halaman; isi di bawahnya dipindah ke kolom kiri.
+function withSidebar(body) {
+  if (body.includes('class="sidebar"')) return body; // beranda sudah menyusun kolomnya sendiri
+  const m = body.match(/^\s*<section class="hero[\s\S]*?<\/section>/);
+  const hero = m ? m[0] : '';
+  const rest = body.slice(hero.length).trim().replace(/^<div class="wrap( |")/, '<div class="$1');
+  return `${hero}
+<div class="wrap layout layout-halaman">
+  <div class="main-col">${rest}</div>
+  ${sidebar()}
+</div>`;
+}
+
 function layout(opts) {
+  if (opts.sidebar !== false) opts = { ...opts, body: withSidebar(opts.body) };
   // Nama komunitas ditulis huruf kecil "blogfam" (BlogFam ikut diseragamkan); awal kalimat diatur brandify()
   const html = layoutRaw(opts).replace(/\bblogfam\b/gi, 'blogfam');
   const i = html.indexOf('<body');
@@ -751,6 +766,7 @@ for (const rel of contentPages.sort()) {
   const children = contentPages.filter((r) => r.startsWith(`${rel}/`) && r.split('/').length === parts.length + 1);
   await writePage(`${rel}/index.html`, layout({
     title, pathName: `/${rel}/`, active: parts[0] === 'rekor' ? 'arsip' : parts[0],
+    sidebar: rel !== 'gabung',
     body: `<section class="hero hero-sm"><div class="wrap">${crumbs.length ? `<p class="eyebrow crumbs">${crumbs.join(' / ')}</p>` : ''}<h1>${esc(title)}</h1></div></section>
 <div class="wrap prose">${html}${children.length && !children.some((r) => html.includes(`/${r}/`)) ? `<ul class="child-list">${children.map((r) => `<li><a href="${u(`/${r}/`)}">${esc(contentTitles.get(r))}</a></li>`).join('')}</ul>` : ''}</div>`,
   }));
