@@ -6,7 +6,7 @@
   {"slug": "tuteh", "nama": "Tuteh", "blog": "BlogPacker", "url": "https://www.tuteh.com/", "feed": "http://tuteh-pharmantara.blogspot.com/feeds/posts/default"},
   {"slug": "michael", "nama": "Michael", "blog": "Review Michael.asia", "url": "https://michael.asia/review/", "feed": "https://michael.asia/review/feed.xml", "avatar": "/assets/anggota/michael.jpg"},
   {"slug": "journeysofjoys", "nama": "Ayu Kinasih Anggarini", "blog": "Journeys of Joys", "url": "https://journeysofjoys.com/", "feed": "https://journeysofjoys.com/feed/"},
-  {"slug": "suarane", "nama": "Rane", "blog": "Walk With Me", "url": "https://suarane.id/", "feed": "https://suarane.id/feed/", "alias": ["rane"]},
+  {"slug": "suarane", "nama": "Rane", "blog": "Walk With Me", "url": "https://suarane.id/", "feed": "https://suarane.id/feed/", "alias": ["rane"], "avatar": "/assets/anggota/suarane.jpg"},
   {"slug": "bluepacker", "nama": "Bluepacker Indonesia", "blog": "Bluepacker - Indonesian Travel Blogger", "url": "http://www.bluepackerid.com/", "feed": "http://www.bluepackerid.com/feeds/posts/default"},
   {"slug": "iwok", "nama": "Iwok", "blog": "Dunia Iwok", "url": "https://iwok.blogspot.com/", "feed": "https://iwok.blogspot.com/feeds/posts/default?alt=rss"},
   {"slug": "serambirumahkita", "nama": "Labibah", "blog": "Serambi rumah kita", "url": "https://serambirumahkita.blogspot.com/", "feed": "https://serambirumahkita.blogspot.com/feeds/posts/default"},
