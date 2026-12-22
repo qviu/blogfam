@@ -1,7 +1,7 @@
 [
   {"slug": "daengbattala", "nama": "Amril Taufik Gobel", "blog": "Catatan Dari Hati", "url": "http://daengbattala.com/", "feed": "http://daengbattala.com/feed/"},
   {"slug": "salmanbiroe", "nama": "Salman Faris", "blogs": [{"blog": "salmanbiroe - Indonesian Lifestyle Blogger", "url": "https://www.salmanbiroe.com/", "feed": "https://www.salmanbiroe.com/feeds/posts/default"}, {"blog": "Bluepacker - Indonesian Travel Blogger", "url": "http://www.bluepackerid.com/", "feed": "http://www.bluepackerid.com/feeds/posts/default"}], "alias": ["bluepacker"]},
-  {"slug": "bisotisme", "nama": "Bisotisme", "blog": "Bisotisme", "url": "https://www.bisotisme.com/", "feed": "https://www.bisotisme.com/feeds/posts/default"},
+  {"slug": "bisotisme", "nama": "Bisot", "blog": "Bisotisme", "url": "https://www.bisotisme.com/", "feed": "https://www.bisotisme.com/feeds/posts/default"},
   {"slug": "nunikutami", "nama": "Nunik Utami", "blog": "Nunik Utami", "url": "https://nunikutami.wordpress.com/", "feed": "https://nunikutami.wordpress.com/feed/"},
   {"slug": "tuteh", "nama": "Tuteh", "blog": "BlogPacker", "url": "https://www.tuteh.com/", "feed": "http://tuteh-pharmantara.blogspot.com/feeds/posts/default"},
   {"slug": "michael", "nama": "Michael", "blog": "Review Michael.asia", "url": "https://michael.asia/review/", "feed": "https://michael.asia/review/feed.xml", "avatar": "/assets/anggota/michael.jpg"},
